@@ -25,7 +25,35 @@
         },
         "duracion": "45 minutos",
         "contacto": {},
-        "redes": {}
+        "redes": {},
+        "imagen": {
+          "src": "https://www.tucumanturismo.gob.ar/public/img/museosweb_qrlzd6ek_14-07-2025.jpg",
+          "alt": "casa-historica",
+          "credito": "Ente Tucumán Turismo"
+        },
+        "galeria": [
+          {
+            "foto": {
+              "src": "https://www.tucumanturismo.gob.ar/public/img/DSC02245_97q8kwwt_23-06-2025.jpg",
+              "alt": "casa-historica",
+              "credito": "Ente Tucumán Turismo"
+            }
+          },
+          {
+            "foto": {
+              "src": "https://www.tucumanturismo.gob.ar/public/img/casahisto3_mxk2jxlv_12-07-2024_77nvtvbj_17-06-2025.jpg",
+              "alt": "casa-historica",
+              "credito": "Ente Tucumán Turismo"
+            }
+          },
+          {
+            "foto": {
+              "src": "https://www.tucumanturismo.gob.ar/public/img/casahisto2_21big4v1_12-07-2024_kq6fnwlp_19-06-2025.jpg",
+              "alt": "casa-historica",
+              "credito": "Ente Tucumán Turismo"
+            }
+          }
+        ]
       }
     },
     {
@@ -45,7 +73,35 @@
         },
         "duracion": "1 hora",
         "contacto": {},
-        "redes": {}
+        "redes": {},
+        "imagen": {
+          "src": "https://www.tucumanturismo.gob.ar/public/img/1920x650-MIA-Desktop_arh059hi_28-06-2024_o0799csx_17-06-2025.jpg",
+          "alt": "museo-industria-azucarera",
+          "credito": "Ente Tucumán Turismo"
+        },
+        "galeria": [
+          {
+            "foto": {
+              "src": "https://www.tucumanturismo.gob.ar/public/img/museoazucargaleria2_zivcyzbf_11-06-2024_ryzuapu3_17-06-2025.jpg",
+              "alt": "museo-industria-azucarera",
+              "credito": "Ente Tucumán Turismo"
+            }
+          },
+          {
+            "foto": {
+              "src": "https://www.tucumanturismo.gob.ar/public/img/museoazucargaleria3_usznzuka_11-06-2024_mk23jopu_17-06-2025.jpg",
+              "alt": "museo-industria-azucarera",
+              "credito": "Ente Tucumán Turismo"
+            }
+          },
+          {
+            "foto": {
+              "src": "https://www.tucumanturismo.gob.ar/public/img/museoazucargaleria1_w6ihdwm1_11-06-2024_4sh8kjq6_17-06-2025.jpg",
+              "alt": "museo-industria-azucarera",
+              "credito": "Ente Tucumán Turismo"
+            }
+          }
+        ]
       }
     },
     {
@@ -68,7 +124,35 @@
           "confirmado": false
         },
         "contacto": {},
-        "redes": {}
+        "redes": {},
+        "imagen": {
+          "src": "https://www.tucumanturismo.gob.ar/public/img/sanmigueltuc_0a1rp74m_14-06-2024_agomx8s6_19-06-2025.jpg",
+          "alt": "casa-de-gobierno",
+          "credito": "Ente Tucumán Turismo"
+        },
+        "galeria": [
+          {
+            "foto": {
+              "src": "https://www.tucumanturismo.gob.ar/public/img/salonblanco_5yy9fgrq_19-06-2025.JPG",
+              "alt": "casa-de-gobierno",
+              "credito": "Ente Tucumán Turismo"
+            }
+          },
+          {
+            "foto": {
+              "src": "https://www.tucumanturismo.gob.ar/public/img/EGF3BQOGG5EMRGLH2TUE6V32IA_gzhpm29m_19-06-2025.jpg",
+              "alt": "casa-de-gobierno",
+              "credito": "Ente Tucumán Turismo"
+            }
+          },
+          {
+            "foto": {
+              "src": "https://www.tucumanturismo.gob.ar/public/img/190914093747_97659_6qximz15_19-06-2025.jpg",
+              "alt": "casa-de-gobierno",
+              "credito": "Ente Tucumán Turismo"
+            }
+          }
+        ]
       }
     },
     {
@@ -87,7 +171,35 @@
           "modalidad": "gratis"
         },
         "contacto": {},
-        "redes": {}
+        "redes": {},
+        "imagen": {
+          "src": "https://www.tucumanturismo.gob.ar/public/img/1920x650-Mnicolasavellaneda-Mobile_13gpv9bx_28-06-2024_jxpxzb9f_19-06-2025.jpg",
+          "alt": "museo-historico-provincial",
+          "credito": "Ente Tucumán Turismo"
+        },
+        "galeria": [
+          {
+            "foto": {
+              "src": "https://www.tucumanturismo.gob.ar/public/img/DSC02208_izioli57_23-06-2025.jpg",
+              "alt": "museo-historico-provincial",
+              "credito": "Ente Tucumán Turismo"
+            }
+          },
+          {
+            "foto": {
+              "src": "https://www.tucumanturismo.gob.ar/public/img/DSC02211_nzatzun3_23-06-2025.jpg",
+              "alt": "museo-historico-provincial",
+              "credito": "Ente Tucumán Turismo"
+            }
+          },
+          {
+            "foto": {
+              "src": "https://www.tucumanturismo.gob.ar/public/img/museoavellaneda3_1xwxl1wz_17-07-2024_ojb3xrco_19-06-2025.jpg",
+              "alt": "museo-historico-provincial",
+              "credito": "Ente Tucumán Turismo"
+            }
+          }
+        ]
       }
     },
     {
@@ -176,7 +288,35 @@
         },
         "duracion": "1 hora",
         "contacto": {},
-        "redes": {}
+        "redes": {},
+        "imagen": {
+          "src": "https://www.tucumanturismo.gob.ar/public/img/20240607_100605_7wh232hs_04-02-2026.jpg",
+          "alt": "museo-de-ciencias-naturales",
+          "credito": "Ente Tucumán Turismo"
+        },
+        "galeria": [
+          {
+            "foto": {
+              "src": "https://www.tucumanturismo.gob.ar/public/img/museolillo1_592tw9np_19-06-2025.JPG",
+              "alt": "museo-de-ciencias-naturales",
+              "credito": "Ente Tucumán Turismo"
+            }
+          },
+          {
+            "foto": {
+              "src": "https://www.tucumanturismo.gob.ar/public/img/museolillo2_5plm27q3_19-06-2025.JPG",
+              "alt": "museo-de-ciencias-naturales",
+              "credito": "Ente Tucumán Turismo"
+            }
+          },
+          {
+            "foto": {
+              "src": "https://www.tucumanturismo.gob.ar/public/img/museolillo3_6m36g431_19-06-2025.JPG",
+              "alt": "museo-de-ciencias-naturales",
+              "credito": "Ente Tucumán Turismo"
+            }
+          }
+        ]
       }
     },
     {
@@ -192,7 +332,35 @@
         },
         "duracion": "3 horas",
         "contacto": {},
-        "redes": {}
+        "redes": {},
+        "imagen": {
+          "src": "https://www.tucumanturismo.gob.ar/public/img/parquesgaleria2_ukb0v2uh_11-06-2024_jg15rn34_19-06-2025.jpg",
+          "alt": "parque-9-de-julio",
+          "credito": "Ente Tucumán Turismo"
+        },
+        "galeria": [
+          {
+            "foto": {
+              "src": "https://www.tucumanturismo.gob.ar/public/img/1562859728_UGFycXVlIDkgZGUgSnVsaW8=_06g5ap85_19-06-2025.jpg",
+              "alt": "parque-9-de-julio",
+              "credito": "Ente Tucumán Turismo"
+            }
+          },
+          {
+            "foto": {
+              "src": "https://www.tucumanturismo.gob.ar/public/img/parque9julio_69t6swqs_19-06-2025.JPG",
+              "alt": "parque-9-de-julio",
+              "credito": "Ente Tucumán Turismo"
+            }
+          },
+          {
+            "foto": {
+              "src": "https://www.tucumanturismo.gob.ar/public/img/parque9julio2_fmpa64mx_19-06-2025.JPG",
+              "alt": "parque-9-de-julio",
+              "credito": "Ente Tucumán Turismo"
+            }
+          }
+        ]
       }
     },
     {
@@ -279,7 +447,35 @@
         },
         "duracion": "1 hora",
         "contacto": {},
-        "redes": {}
+        "redes": {},
+        "imagen": {
+          "src": "https://www.tucumanturismo.gob.ar/public/img/galeriacasapadilla1_4lbcmslg_22-07-2024_9xq9fscs_19-06-2025.jpg",
+          "alt": "museo-casa-padilla",
+          "credito": "Ente Tucumán Turismo"
+        },
+        "galeria": [
+          {
+            "foto": {
+              "src": "https://www.tucumanturismo.gob.ar/public/img/galeriacasapadilla4_3fx9kiwt_22-07-2024_qq9f3z8q_19-06-2025.jpg",
+              "alt": "museo-casa-padilla",
+              "credito": "Ente Tucumán Turismo"
+            }
+          },
+          {
+            "foto": {
+              "src": "https://www.tucumanturismo.gob.ar/public/img/galeriacasapadilla2_c3i5h48w_22-07-2024_hdiatu8v_19-06-2025.jpg",
+              "alt": "museo-casa-padilla",
+              "credito": "Ente Tucumán Turismo"
+            }
+          },
+          {
+            "foto": {
+              "src": "https://www.tucumanturismo.gob.ar/public/img/galeriacasapadilla3_ix7upnwx_22-07-2024_lpe2nmct_19-06-2025.jpg",
+              "alt": "museo-casa-padilla",
+              "credito": "Ente Tucumán Turismo"
+            }
+          }
+        ]
       }
     },
     {
@@ -299,7 +495,28 @@
         },
         "duracion": "45 minutos",
         "contacto": {},
-        "redes": {}
+        "redes": {},
+        "imagen": {
+          "src": "https://www.tucumanturismo.gob.ar/public/img/768x650-MSosa-Mobile_0msvtk61_28-06-2024_lrjh0q3w_19-06-2025.jpg",
+          "alt": "casa-natal-mercedes-sosa",
+          "credito": "Ente Tucumán Turismo"
+        },
+        "galeria": [
+          {
+            "foto": {
+              "src": "https://www.tucumanturismo.gob.ar/public/img/musecasanatal1_ven3392f_02-07-2024_y8k8uvhi_19-06-2025.jpg",
+              "alt": "casa-natal-mercedes-sosa",
+              "credito": "Ente Tucumán Turismo"
+            }
+          },
+          {
+            "foto": {
+              "src": "https://www.tucumanturismo.gob.ar/public/img/musecasanatal2_tsibva07_02-07-2024_7y64rgil_19-06-2025.jpg",
+              "alt": "casa-natal-mercedes-sosa",
+              "credito": "Ente Tucumán Turismo"
+            }
+          }
+        ]
       }
     },
     {
@@ -314,7 +531,35 @@
           "lng": -65.203598
         },
         "contacto": {},
-        "redes": {}
+        "redes": {},
+        "imagen": {
+          "src": "https://www.tucumanturismo.gob.ar/public/img/catedral de tucumán IMG_8448_tg2z7w93_23-06-2025.jpg",
+          "alt": "catedral",
+          "credito": "Ente Tucumán Turismo"
+        },
+        "galeria": [
+          {
+            "foto": {
+              "src": "https://www.tucumanturismo.gob.ar/public/img/fachada la catedral (1)_5tf5tyrs_23-06-2025.JPG",
+              "alt": "catedral",
+              "credito": "Ente Tucumán Turismo"
+            }
+          },
+          {
+            "foto": {
+              "src": "https://www.tucumanturismo.gob.ar/public/img/iglesi_ggn4t1cl_27-01-2026.jpg",
+              "alt": "catedral",
+              "credito": "Ente Tucumán Turismo"
+            }
+          },
+          {
+            "foto": {
+              "src": "https://www.tucumanturismo.gob.ar/public/img/iglesi_q6xn2zdj_27-01-2026.jpg",
+              "alt": "catedral",
+              "credito": "Ente Tucumán Turismo"
+            }
+          }
+        ]
       }
     },
     {
@@ -325,7 +570,28 @@
       "datos": {
         "descripcion": "Es la plaza central de la capital. En su centro se sitúa la Estatua de la Libertad, obra de la famosa escultora Lola Mora. A su alrededor se emplazan importantes edificios de la ciudad como la Casa de Gobierno, el Jockey Club y la Federación Económica, con estilos arquitectónicos italianos y franceses.",
         "contacto": {},
-        "redes": {}
+        "redes": {},
+        "imagen": {
+          "src": "https://www.tucumanturismo.gob.ar/public/img/planzaindep_1w8nob77_22-11-2024_wdroogqw_23-06-2025.jpg",
+          "alt": "plaza-independencia",
+          "credito": "Ente Tucumán Turismo"
+        },
+        "galeria": [
+          {
+            "foto": {
+              "src": "https://www.tucumanturismo.gob.ar/public/img/DSC02267_v58k0r4e_23-06-2025.jpg",
+              "alt": "plaza-independencia",
+              "credito": "Ente Tucumán Turismo"
+            }
+          },
+          {
+            "foto": {
+              "src": "https://www.tucumanturismo.gob.ar/public/img/DSC02263_blr106g0_23-06-2025.jpg",
+              "alt": "plaza-independencia",
+              "credito": "Ente Tucumán Turismo"
+            }
+          }
+        ]
       }
     },
     {
@@ -340,7 +606,28 @@
           "lng": -65.201588
         },
         "contacto": {},
-        "redes": {}
+        "redes": {},
+        "imagen": {
+          "src": "https://www.tucumanturismo.gob.ar/public/img/DSC02318_suxnaizo_23-06-2025.jpg",
+          "alt": "basilica-de-la-merced",
+          "credito": "Ente Tucumán Turismo"
+        },
+        "galeria": [
+          {
+            "foto": {
+              "src": "https://www.tucumanturismo.gob.ar/public/img/iglesia de la merced (4)_qmsbk6m7_23-06-2025.JPG",
+              "alt": "basilica-de-la-merced",
+              "credito": "Ente Tucumán Turismo"
+            }
+          },
+          {
+            "foto": {
+              "src": "https://www.tucumanturismo.gob.ar/public/img/iglesia de la merced (13)_j9h1388v_23-06-2025.JPG",
+              "alt": "basilica-de-la-merced",
+              "credito": "Ente Tucumán Turismo"
+            }
+          }
+        ]
       }
     },
     {
@@ -355,7 +642,21 @@
           "lng": -65.222398
         },
         "contacto": {},
-        "redes": {}
+        "redes": {},
+        "imagen": {
+          "src": "https://www.tucumanturismo.gob.ar/public/img/IMG_2122_olk3rgcs_25-06-2025.JPG",
+          "alt": "monumento-al-bicentenario",
+          "credito": "Ente Tucumán Turismo"
+        },
+        "galeria": [
+          {
+            "foto": {
+              "src": "https://www.tucumanturismo.gob.ar/public/img/IMG_2287_r7o4jupz_25-06-2025.JPG",
+              "alt": "monumento-al-bicentenario",
+              "credito": "Ente Tucumán Turismo"
+            }
+          }
+        ]
       }
     },
     {
@@ -370,7 +671,35 @@
           "lng": -65.204608
         },
         "contacto": {},
-        "redes": {}
+        "redes": {},
+        "imagen": {
+          "src": "https://www.tucumanturismo.gob.ar/public/img/20240705_185004_i3ilzy4s_08-01-2025_n7gtuvpi_14-07-2025.jpg",
+          "alt": "iglesia-san-francisco",
+          "credito": "Ente Tucumán Turismo"
+        },
+        "galeria": [
+          {
+            "foto": {
+              "src": "https://www.tucumanturismo.gob.ar/public/img/IMG_E7717_ails7ate_14-07-2025.JPG",
+              "alt": "iglesia-san-francisco",
+              "credito": "Ente Tucumán Turismo"
+            }
+          },
+          {
+            "foto": {
+              "src": "https://www.tucumanturismo.gob.ar/public/img/261004_teactmcm_05-10-2026.png",
+              "alt": "iglesia-san-francisco",
+              "credito": "Ente Tucumán Turismo"
+            }
+          },
+          {
+            "foto": {
+              "src": "https://www.tucumanturismo.gob.ar/public/img/261004_w8zcmlu1_05-10-2026.png",
+              "alt": "iglesia-san-francisco",
+              "credito": "Ente Tucumán Turismo"
+            }
+          }
+        ]
       }
     },
     {
@@ -424,7 +753,28 @@
           "lng": -65.2031
         },
         "contacto": {},
-        "redes": {}
+        "redes": {},
+        "imagen": {
+          "src": "https://www.tucumanturismo.gob.ar/public/img/20240718_113207_441xf2nx_22-07-2025.jpg",
+          "alt": "centro-cultural-rouges",
+          "credito": "Ente Tucumán Turismo"
+        },
+        "galeria": [
+          {
+            "foto": {
+              "src": "https://www.tucumanturismo.gob.ar/public/img/202407_bmjk1mja_22-07-2025.jpg",
+              "alt": "centro-cultural-rouges",
+              "credito": "Ente Tucumán Turismo"
+            }
+          },
+          {
+            "foto": {
+              "src": "https://www.tucumanturismo.gob.ar/public/img/202407_me61y1yt_22-07-2025.jpg",
+              "alt": "centro-cultural-rouges",
+              "credito": "Ente Tucumán Turismo"
+            }
+          }
+        ]
       }
     },
     {
@@ -439,7 +789,35 @@
           "lng": -65.209191
         },
         "contacto": {},
-        "redes": {}
+        "redes": {},
+        "imagen": {
+          "src": "https://www.tucumanturismo.gob.ar/public/img/1920x650-MCiudad-Desktop_q1l3hwuq_28-06-2024_4gewlv4r_05-11-2025.jpg",
+          "alt": "casa-museo-de-la-ciudad",
+          "credito": "Ente Tucumán Turismo"
+        },
+        "galeria": [
+          {
+            "foto": {
+              "src": "https://www.tucumanturismo.gob.ar/public/img/museod_0ge8ftmj_05-11-2025.jpg",
+              "alt": "casa-museo-de-la-ciudad",
+              "credito": "Ente Tucumán Turismo"
+            }
+          },
+          {
+            "foto": {
+              "src": "https://www.tucumanturismo.gob.ar/public/img/museod_wbl5dliu_05-11-2025.png",
+              "alt": "casa-museo-de-la-ciudad",
+              "credito": "Ente Tucumán Turismo"
+            }
+          },
+          {
+            "foto": {
+              "src": "https://www.tucumanturismo.gob.ar/public/img/museod_mvov2cpn_05-11-2025.png",
+              "alt": "casa-museo-de-la-ciudad",
+              "credito": "Ente Tucumán Turismo"
+            }
+          }
+        ]
       }
     },
     {
@@ -504,7 +882,35 @@
           "modalidad": "gratis"
         },
         "contacto": {},
-        "redes": {}
+        "redes": {},
+        "imagen": {
+          "src": "https://www.tucumanturismo.gob.ar/public/img/casa belgraniana_7mam7hyf_19-01-2026.jpg",
+          "alt": "casa-belgraniana",
+          "credito": "Ente Tucumán Turismo"
+        },
+        "galeria": [
+          {
+            "foto": {
+              "src": "https://www.tucumanturismo.gob.ar/public/img/casabe_mm7yxspz_19-01-2026.jpg",
+              "alt": "casa-belgraniana",
+              "credito": "Ente Tucumán Turismo"
+            }
+          },
+          {
+            "foto": {
+              "src": "https://www.tucumanturismo.gob.ar/public/img/belgra_uqqhhfb6_21-01-2026.png",
+              "alt": "casa-belgraniana",
+              "credito": "Ente Tucumán Turismo"
+            }
+          },
+          {
+            "foto": {
+              "src": "https://www.tucumanturismo.gob.ar/public/img/belgra_sjfiqhrg_21-01-2026.png",
+              "alt": "casa-belgraniana",
+              "credito": "Ente Tucumán Turismo"
+            }
+          }
+        ]
       }
     },
     {
