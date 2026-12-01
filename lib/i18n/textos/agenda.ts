@@ -7,9 +7,9 @@ import { definir } from "../definir";
 export const agenda = definir({
   es: {
     titulo: "Agenda",
-    descripcion: "Qué hacer hoy, este fin de semana o en la fecha de tu viaje a San Miguel de Tucumán, y las fechas que la ciudad celebra cada año.",
+    descripcion: "La agenda cultural de San Miguel de Tucumán: qué hacer hoy, este fin de semana o el día que elijas, para vecinos y visitantes, y las fechas que la ciudad celebra cada año.",
     encabezado: {
-      titulo: "Qué hay cuando viajás",
+      titulo: "Qué hay en la ciudad",
       bajada: "Actividades con fecha confirmada, en hora de Tucumán. Los eventos terminados dejan de aparecer solos.",
     },
     filtro: {
@@ -65,9 +65,9 @@ export const agenda = definir({
   },
   en: {
     titulo: "Events",
-    descripcion: "What to do today, this weekend or on your travel dates in San Miguel de Tucumán, plus the dates the city celebrates every year.",
+    descripcion: "The cultural calendar of San Miguel de Tucumán: what to do today, this weekend or on any day you choose, for residents and visitors, plus the dates the city celebrates every year.",
     encabezado: {
-      titulo: "What's on during your trip",
+      titulo: "What's on in the city",
       bajada: "Activities with confirmed dates, in Tucumán local time. Past events drop off the list automatically.",
     },
     filtro: {
@@ -123,9 +123,9 @@ export const agenda = definir({
   },
   pt: {
     titulo: "Agenda",
-    descripcion: "O que fazer hoje, neste fim de semana ou nas datas da sua viagem a San Miguel de Tucumán, e as datas que a cidade celebra todos os anos.",
+    descripcion: "A agenda cultural de San Miguel de Tucumán: o que fazer hoje, neste fim de semana ou no dia que você escolher, para moradores e visitantes, e as datas que a cidade celebra todos os anos.",
     encabezado: {
-      titulo: "O que está rolando na sua viagem",
+      titulo: "O que está rolando na cidade",
       bajada: "Atividades com data confirmada, no horário de Tucumán. Os eventos encerrados saem da lista automaticamente.",
     },
     filtro: {
