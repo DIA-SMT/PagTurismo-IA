@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto'
 import { createSignedUploadUrl, listArchives, removeArchives, uploadArchive } from '@/lib/buses/archivos'
 import { getSql, rowValues } from '@/lib/buses/db'
+import { convertirFotoGuardada, esHeic, miniaturaJpg, nombreJpg } from '@/lib/buses/photo-heic'
 import {
   ALLOWED_PHOTO_MIME_TYPES,
   MAX_PHOTO_SIZE_BYTES,
@@ -118,6 +119,21 @@ export async function registerUploadedPhotos({
   const missing = photos.find((photo) => !existing.has(photo.path))
   if (missing) return { data: [], error: new Error(`no está en el almacenamiento: ${missing.path}`) }
 
+  // Las HEIC (iPhone) que el navegador del guía no pudo achicar se convierten acá a JPG con miniatura: si no,
+  // la galería no las puede mostrar. Si la conversión falla, la foto queda como vino (mejor que perderla).
+  for (const photo of photos) {
+    if (!esHeic(photo.path, photo.type)) continue
+    try {
+      const jpg = await convertirFotoGuardada(photo.path)
+      if (!jpg) continue
+      existing.add(jpg.path)
+      existing.add(jpg.thumbPath)
+      Object.assign(photo, { path: jpg.path, thumbPath: jpg.thumbPath, name: nombreJpg(photo.name), type: 'image/jpeg', size: jpg.size })
+    } catch (error) {
+      console.error('No se pudo convertir la foto HEIC:', photo.path, (error as Error).message)
+    }
+  }
+
   const rows = photos.map((photo, index) => ({
     book_id: bookId,
     storage_path: photo.path,
@@ -157,16 +173,28 @@ export async function uploadPhotoFilesToBook({
       const storagePath = `${bookId}/${String(displayOrder).padStart(3, '0')}-${randomUUID()}-${sanitizeFileName(photo.name)}`
       const bytes = Buffer.from(await photo.arrayBuffer())
       await uploadArchive(PHOTO_BOOK_BUCKET, storagePath, bytes, { upsert: false })
-
       uploadedPaths.push(storagePath)
-      photoRows.push({
-        book_id: bookId,
-        storage_path: storagePath,
-        original_name: photo.name,
-        mime_type: photo.type,
-        size_bytes: photo.size,
-        sort_order: startSortOrder + index,
-      })
+
+      // HEIC → JPG con miniatura; las demás, con su miniatura. Si algo falla, la foto queda como vino.
+      let fila = { storage_path: storagePath, thumb_path: null as string | null, original_name: photo.name, mime_type: photo.type, size_bytes: photo.size }
+      try {
+        if (esHeic(photo.name, photo.type)) {
+          const jpg = await convertirFotoGuardada(storagePath)
+          if (jpg) {
+            uploadedPaths.push(jpg.path, jpg.thumbPath)
+            fila = { storage_path: jpg.path, thumb_path: jpg.thumbPath, original_name: nombreJpg(photo.name), mime_type: 'image/jpeg', size_bytes: jpg.size }
+          }
+        } else {
+          const thumbPath = `${bookId}/thumb-${String(displayOrder).padStart(3, '0')}-${randomUUID()}.jpg`
+          await uploadArchive(PHOTO_BOOK_BUCKET, thumbPath, await miniaturaJpg(bytes))
+          uploadedPaths.push(thumbPath)
+          fila.thumb_path = thumbPath
+        }
+      } catch (error) {
+        console.error('No se pudo preparar la foto para la galería:', storagePath, (error as Error).message)
+      }
+
+      photoRows.push({ book_id: bookId, ...fila, sort_order: startSortOrder + index })
     }
 
     const sql = getSql()
