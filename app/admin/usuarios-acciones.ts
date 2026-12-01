@@ -27,7 +27,7 @@ export async function crearCuenta(_previo: EstadoAccion, form: FormData): Promis
   const errores: Record<string, string> = {};
   if (!CORREO.test(email)) errores.email = "Escribí un correo válido.";
   if (nombre.length < 2 || nombre.length > 80) errores.nombre = "Escribí el nombre (2 a 80 caracteres).";
-  if (clave.length < 10) errores.clave = "La contraseña inicial tiene que tener al menos 10 caracteres.";
+  if (clave.length < 6) errores.clave = "La contraseña inicial tiene que tener al menos 6 caracteres.";
   if (!rol) errores.rol = "Elegí un rol.";
   if (rol && rol !== "superadmin" && !modulos.length) errores.modulos = "Elegí al menos un módulo.";
   if (Object.keys(errores).length) return { error: "Revisá los campos marcados.", errores, valores: { email, nombre } };

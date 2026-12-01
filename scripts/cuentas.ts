@@ -87,8 +87,8 @@ function leerOculto(pregunta: string): Promise<string> {
 }
 
 async function pedirContrasena(): Promise<string> {
-  const una = await leerOculto("Contraseña nueva (mínimo 10 caracteres): ");
-  if (una.length < 10) throw new Error("La contraseña tiene que tener al menos 10 caracteres.");
+  const una = await leerOculto("Contraseña nueva (mínimo 6 caracteres): ");
+  if (una.length < 6) throw new Error("La contraseña tiene que tener al menos 6 caracteres.");
   const otra = await leerOculto("Repetila: ");
   if (una !== otra) throw new Error("Las contraseñas no coinciden.");
   return una;
