@@ -516,3 +516,9 @@ button.semana-agenda__dia { width: 100%; font: inherit; cursor: pointer; }
 .semana-agenda__vista li small { display: block; color: var(--c-ink-soft); font-size: 0.75rem; }
 .semana-agenda__vista-pie { margin: var(--sp-2) 0 0; padding-top: var(--sp-2); border-top: 1px solid var(--c-borde-suave); color: var(--c-azul-700); font-size: 0.78rem; font-weight: var(--fw-semi); }
 @media (max-width: 56rem) { .semana-agenda__vista { display: none; } }
+
+/* ---- Flyers verticales (las piezas de la agenda semanal): enteros, sin recortar ---- */
+.tarjeta-evento__foto--vertical { background-position: center; background-size: cover; }
+.tarjeta-evento__foto--vertical::before { content: ""; position: absolute; inset: -24px; background: inherit; filter: blur(18px) brightness(0.7); }
+.tarjeta-evento__foto--vertical img { z-index: 1; object-fit: contain; }
+.tarjeta-evento__foto--vertical .tarjeta-evento__acceso, .tarjeta-evento__foto--vertical .tarjeta-evento__destacado { z-index: 2; }

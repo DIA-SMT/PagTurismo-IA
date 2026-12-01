@@ -39,9 +39,22 @@ test.describe("Dirección que organiza", () => {
     await expect(page.getByLabel("Dirección", { exact: true }).first()).toHaveValue("museos");
   });
 
-  test("el formulario de eventos del panel tiene el campo", async ({ page }) => {
+  test("el formulario de eventos del panel tiene el campo, con la Subsecretaría", async ({ page }) => {
     await ingresar(page, CUENTAS.cultura);
     await page.goto("/admin/eventos/nueva");
-    await expect(page.getByLabel("Dirección que organiza")).toBeVisible();
+    const campo = page.getByLabel("Dirección que organiza");
+    await expect(campo).toBeVisible();
+    await expect(campo.locator("option", { hasText: "Subsecretaría de Cultura" })).toHaveCount(1);
+  });
+
+  test("una ficha nueva arranca publicada para quien puede publicar, y en borrador para un editor", async ({ page }) => {
+    await ingresar(page, CUENTAS.cultura);
+    await page.goto("/admin/eventos/nueva");
+    await expect(page.getByLabel("Estado", { exact: true })).toHaveValue("publicado");
+    await expect(page.getByRole("button", { name: "Guardar y publicar" })).toBeVisible();
+
+    await ingresar(page, CUENTAS.editor);
+    await page.goto("/admin/eventos/nueva");
+    await expect(page.getByLabel("Estado", { exact: true })).toHaveValue("borrador");
   });
 });

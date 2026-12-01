@@ -39,11 +39,18 @@ export function TarjetaEvento({ o, categorias, titulo: Titulo = "h3" }: {
   const hora = horaDeTarjeta(o.inicio, idioma);
   const modalidad = o.costo?.modalidad ?? (o.gratis ? "gratis" : "consultar");
   const acceso = modalidad === "gratis" ? t.gratis : modalidad === "pago" ? o.costo?.detalle || t.tarjeta.pago : t.tarjeta.consultar;
+  const [vertical, setVertical] = useState(false);
+  const foto = useRef<HTMLImageElement>(null);
+  const medir = (img: HTMLImageElement | null) => { if (img?.naturalWidth) setVertical(img.naturalHeight > img.naturalWidth * 1.05); };
+  // Si la imagen ya cargó antes de que React escuche «load» (llega con la página), se mide al montar.
+  useEffect(() => { if (foto.current?.complete) medir(foto.current); }, []);
   return (
     <Link className={`tarjeta-evento${o.estado === "cancelado" ? " tarjeta-evento--apagada" : ""}`} href={o.url}>
-      <span className="tarjeta-evento__foto">
+      <span className={`tarjeta-evento__foto${vertical ? " tarjeta-evento__foto--vertical" : ""}`}
+        style={vertical ? { backgroundImage: `url("${o.imagen?.src}")` } : undefined}>
+        {/* Un flyer vertical se ve entero, sobre la misma imagen desenfocada; una foto apaisada llena la tarjeta. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={o.imagen?.src ?? IMAGEN_PREDETERMINADA} alt="" loading="lazy" />
+        <img ref={foto} src={o.imagen?.src ?? IMAGEN_PREDETERMINADA} alt="" loading="lazy" onLoad={(e) => medir(e.currentTarget)} />
         <span className="tarjeta-evento__acceso">{acceso}</span>
         {o.destacado && <span className="tarjeta-evento__destacado">{t.destacado}</span>}
       </span>

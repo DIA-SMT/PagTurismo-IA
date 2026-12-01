@@ -30,18 +30,24 @@ export default async function NuevaFicha({ params }: PageProps<"/admin/[coleccio
   if (!esquema) notFound();
   exigirContenido(admin, esquema.id, "", "editar");
   const filas = await todasLasFichas(admin);
+  // Quien puede publicar arranca con «Publicado»: al guardar ya se ve en el sitio. Si todavía no está lista, se
+  // elige «Borrador» en el costado. Quien no puede publicar guarda borradores, como siempre.
+  const publica = puedeContenido(admin, esquema.id, "", "publicar");
 
   return (
     <>
       <Banda
         titulo={esquema.nuevo}
         migas={[{ href: `/admin/${esquema.id}`, texto: esquema.titulo }]}
-        bajada="Se guarda como borrador hasta que la publiques. Cargá solo datos confirmados."
+        bajada={publica
+          ? "Al guardar se publica en el sitio. Si todavía no está lista, elegí «Borrador» en el costado. Cargá solo datos confirmados."
+          : "Se guarda como borrador: la publica un administrador del módulo. Cargá solo datos confirmados."}
       />
       <FormularioFicha
         esquemaId={esquema.id}
         modo="ficha"
-        permisos={{ editar: true, publicar: puedeContenido(admin, esquema.id, "", "publicar") }}
+        permisos={{ editar: true, publicar: publica }}
+        estado={publica ? "publicado" : "borrador"}
         inicial={INICIALES[esquema.id] ?? {}}
         opciones={opcionesDeFormulario(filas)}
       />

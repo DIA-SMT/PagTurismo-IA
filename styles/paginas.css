@@ -496,3 +496,7 @@
   background: var(--c-azul-50);
   filter: drop-shadow(0 10px 14px #0b2a5226);
 }
+
+/* Una imagen vertical (un flyer) en la ficha: entera, en su proporción, sin pasar del alto de la pantalla. */
+.ficha__foto--vertical .ficha__foto-marco { width: auto; max-width: 100%; height: min(85vh, 900px); margin-inline: auto; }
+.ficha__foto--vertical .ficha__foto-marco img { object-fit: contain; }

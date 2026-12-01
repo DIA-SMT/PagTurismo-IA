@@ -196,7 +196,7 @@ export function FormularioFicha({ esquemaId, modo, inicial, estado: estadoGuarda
                 </select>
                 <span className="adm-campo__ayuda">
                   {permisos.publicar
-                    ? "Dejala en borrador hasta confirmar los datos operativos."
+                    ? (estado === "publicado" ? "Al guardar se ve en el sitio. Si todavía no está lista, elegí «Borrador»." : "En borrador no se ve en el sitio; el equipo la ve marcada para revisarla.")
                     : estadoGuardado === "publicado"
                       ? "Está publicada: tu rol no puede cambiarla. Pedile a un administrador del módulo."
                       : "Tu rol guarda borradores; un administrador del módulo la publica."}
