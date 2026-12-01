@@ -14,7 +14,7 @@ import { supabase, usaSupabase } from "@/lib/entorno";
 export const CARPETA_LOCAL = process.env.CARPETA_SUBIDAS || path.join(process.env.CARPETA_LOCAL || path.join(process.cwd(), ".local"), "subidas");
 const BUCKET = "fotos";
 const TIPOS = new Set(["image/jpeg", "image/png", "image/webp"]);
-export const TAMANO_MAXIMO = 4 * 1024 * 1024;
+export const TAMANO_MAXIMO = 10 * 1024 * 1024;
 
 /** Dirección pública de una foto subida, la que se guarda en la ficha. */
 export function urlPublica(ruta: string) {
@@ -28,7 +28,7 @@ export function urlPublica(ruta: string) {
  */
 export async function guardarFoto(archivo: File, carpeta: string): Promise<{ src: string; ancho: number; alto: number }> {
   if (!TIPOS.has(archivo.type)) throw new Error("La foto tiene que ser JPG, PNG o WebP.");
-  if (archivo.size > TAMANO_MAXIMO) throw new Error("La foto pesa más de 4 MB.");
+  if (archivo.size > TAMANO_MAXIMO) throw new Error("La foto pesa más de 10 MB.");
   if (!/^[a-z0-9-]+$/.test(carpeta)) throw new Error("Carpeta inválida.");
 
   const { default: sharp } = await import("sharp");

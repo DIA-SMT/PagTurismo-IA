@@ -1,6 +1,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { BotonRecargar } from "./BotonRecargar";
+
 import { Icono } from "@/components/Iconos";
 import type { EstadoAccion } from "@/lib/admin/acciones";
 
@@ -94,9 +96,14 @@ export function ChipEstado({ estado }: { estado: string }) {
 }
 
 /** Resultado de un Server Action: éxito o error general. */
-export function MensajeAccion({ estado }: { estado: EstadoAccion }) {
+export function MensajeAccion({ estado }: { estado: EstadoAccion & { desactualizado?: boolean } }) {
   if (estado.error) {
-    return <p role="alert" className="adm-aviso adm-aviso--error"><span className="adm-aviso__icono" aria-hidden="true">!</span>{estado.error}</p>;
+    return (
+      <div role="alert" className="adm-aviso adm-aviso--error">
+        <span className="adm-aviso__icono" aria-hidden="true">!</span>
+        <span>{estado.error}{estado.desactualizado && <span className="adm-aviso__accion"><BotonRecargar /></span>}</span>
+      </div>
+    );
   }
   if (estado.ok && estado.mensaje) {
     return <p role="status" className="adm-aviso adm-aviso--ok"><span className="adm-aviso__icono" aria-hidden="true">✓</span>{estado.mensaje}</p>;

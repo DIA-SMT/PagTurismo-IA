@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Icono } from "@/components/Iconos";
 import { Tema } from "@/components/Tema";
 import { AsistentePanel } from "@/components/admin/AsistentePanel";
+import { AvisoVersion } from "@/components/admin/AvisoVersion";
 import { BotonMenuPanel, MenuPanel } from "@/components/admin/MenuPanel";
 import { sugerenciasPara } from "@/lib/admin/ayuda";
 import { seccionesDelMenu } from "@/lib/admin/menu";
@@ -50,6 +51,7 @@ export default async function LayoutPanel({ children }: { children: React.ReactN
           </div>
         </header>
         <main id="contenido" className="adm-main">
+          <AvisoVersion />
           {children}
           <footer className="adm-pie">
             <span>Municipalidad de San Miguel de Tucumán · Dirección de Turismo</span>
