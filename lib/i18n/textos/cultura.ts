@@ -7,6 +7,7 @@ import { definir } from "../definir";
 export const cultura = definir({
   es: {
     areas: {
+      "subsecretaria-cultura": "Subsecretaría de Cultura",
       turismo: "Turismo",
       museos: "Museos",
       "gestion-cultural": "Gestión Cultural",
@@ -120,6 +121,7 @@ export const cultura = definir({
   },
   en: {
     areas: {
+      "subsecretaria-cultura": "Undersecretariat of Culture",
       turismo: "Tourism",
       museos: "Museums",
       "gestion-cultural": "Cultural Affairs",
@@ -233,6 +235,7 @@ export const cultura = definir({
   },
   pt: {
     areas: {
+      "subsecretaria-cultura": "Subsecretaria de Cultura",
       turismo: "Turismo",
       museos: "Museus",
       "gestion-cultural": "Gestão Cultural",

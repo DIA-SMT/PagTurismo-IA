@@ -6,13 +6,14 @@
  */
 import { CENTROS_CULTURALES, MUSEOS_MUNICIPALES } from "./espacios.ts";
 
-export const AREAS = ["turismo", "museos", "gestion-cultural", "palacio-deportes"] as const;
+export const AREAS = ["subsecretaria-cultura", "turismo", "museos", "gestion-cultural", "palacio-deportes"] as const;
 export type Area = (typeof AREAS)[number];
 
 export const esArea = (v: unknown): v is Area => typeof v === "string" && (AREAS as readonly string[]).includes(v);
 
 /** Nombre de cada dirección para el panel (el sitio usa los textos traducidos). */
 export const NOMBRE_AREA: Record<Area, string> = {
+  "subsecretaria-cultura": "Subsecretaría de Cultura",
   turismo: "Dirección de Turismo",
   museos: "Dirección de Museos",
   "gestion-cultural": "Dirección de Gestión Cultural",

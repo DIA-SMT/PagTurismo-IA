@@ -7,7 +7,7 @@
  */
 
 import Image from "next/image";
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { Icono } from "./Iconos";
 import { useIdioma, useTextos, Vinculo as Link } from "./i18n/Idioma";
@@ -217,11 +217,18 @@ export function Parrafos({ texto, className }: { texto?: string; className?: str
 /** Foto principal de una ficha, con crédito si lo hay. */
 export function FotoFicha({ imagen }: { imagen?: { src: string; alt: string; credito?: string } }) {
   const { comun: t } = useTextos();
+  // Una imagen vertical (un flyer) se muestra entera, en su proporción; una apaisada, en el marco de siempre.
+  const [proporcion, setProporcion] = useState<number>();
+  const foto = useRef<HTMLImageElement>(null);
+  const medir = (img: HTMLImageElement | null) => { if (img?.naturalWidth) setProporcion(img.naturalWidth / Math.max(1, img.naturalHeight)); };
+  // La imagen de la ficha carga con prioridad: suele estar lista antes de que React escuche «load».
+  useEffect(() => { if (foto.current?.complete) medir(foto.current); }, []);
   if (!imagen) return null;
+  const vertical = proporcion !== undefined && proporcion < 0.95;
   return (
-    <figure className="ficha__foto">
-      <div className="ficha__foto-marco">
-        <Image src={imagen.src} alt={imagen.alt} fill priority sizes="(max-width: 900px) 100vw, 60vw" />
+    <figure className={`ficha__foto${vertical ? " ficha__foto--vertical" : ""}`}>
+      <div className="ficha__foto-marco" style={vertical ? { aspectRatio: String(proporcion) } : undefined}>
+        <Image ref={foto} src={imagen.src} alt={imagen.alt} fill priority sizes="(max-width: 900px) 100vw, 60vw" onLoad={(e) => medir(e.currentTarget)} />
       </div>
       {imagen.credito && <figcaption>{formatear(t.ui.foto, { credito: imagen.credito })}</figcaption>}
     </figure>
