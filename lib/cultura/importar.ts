@@ -29,8 +29,10 @@ const CLASE: Record<string, string> = {
   gastronomy: "gastronomía", heritage: "patrimonio", office: "oficina", other: "lugar",
 };
 
-const vacio = (v: unknown) =>
+const vacio = (v: unknown): boolean =>
   v === undefined || v === null || v === "" || (Array.isArray(v) && v.length === 0)
+  // Un dato confirmable sin texto ({ texto: "", confirmado: false }, como queda al crear la ficha) está vacío.
+  || (typeof v === "object" && !Array.isArray(v) && "texto" in (v as Json) && !String((v as Json).texto ?? "").trim())
   || (typeof v === "object" && !Array.isArray(v) && Object.values(v as Json).every(vacio));
 
 /* ---- Lugares ---- */

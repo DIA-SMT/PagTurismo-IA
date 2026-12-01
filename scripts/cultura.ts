@@ -2,9 +2,11 @@
  * Importa la Agenda Cultural al portal (public.contenidos). Siempre arranca en PRUEBA EN SECO:
  * muestra qué haría y deja un informe JSON; solo escribe con --escribir.
  *
- *   npm run cultura -- espacios [--escribir] [--fotos]
+ *   npm run cultura -- espacios [--desde-base] [--escribir] [--fotos]
  *       Los espacios relevados de la Agenda (datos/cultura/*.json) → lugares. Si el lugar ya existe
  *       en el portal se fusiona (solo completa lo vacío); si no, se crea en BORRADOR para revisar.
+ *       Con --desde-base los lee de la base de la Agenda (AGENDA_DATABASE_URL, solo lectura), que tiene la
+ *       foto principal, la galería y los horarios de cada lugar; las fotos se bajan de AGENDA_SITIO_URL.
  *   npm run cultura -- eventos --desde-base [--escribir] [--actualizar] [--fotos]
  *       Los eventos de la base de la Agenda (AGENDA_DATABASE_URL, solo lectura) → eventos. Sus fotos se bajan
  *       del sitio de la Agenda (AGENDA_SITIO_URL, por defecto https://agendacultural.smt.gob.ar).
@@ -119,6 +121,32 @@ async function fotosLocales(datos: Json, carpeta: string, errores: string[]): Pr
   return d;
 }
 
+/**
+ * La Agenda guarda sus fotos con una ruta propia («/media/eventos/…»): se completan con la dirección de su sitio
+ * (AGENDA_SITIO_URL) para que --fotos las baje y las copie al portal.
+ */
+const desdeLaAgenda = (ruta: string | null) =>
+  ruta && ruta.startsWith("/") ? new URL(ruta, process.env.AGENDA_SITIO_URL || "https://agendacultural.smt.gob.ar").href : ruta;
+
+/** Los lugares publicados de la base de la Agenda, con la forma de los espacios relevados. */
+async function espaciosDeLaBase(): Promise<EspacioAgenda[]> {
+  const url = process.env.AGENDA_DATABASE_URL;
+  if (!url) throw new Error("Falta AGENDA_DATABASE_URL (la base de la Agenda Cultural; se lee, no se escribe).");
+  const sql = postgres(url, opcionesScript(url));
+  try {
+    const filas = await sql`select * from public.places where status = 'published' order by slug`;
+    return filas.map((p) => ({
+      slug: p.slug, name: p.name, type: p.type, summary: p.summary, description: p.description, services: p.services,
+      address: p.address, phone: p.phone, email: p.email, website: p.website, opening_hours: p.opening_hours,
+      social_links: p.social_links, accessibility: p.accessibility, latitude: p.latitude, longitude: p.longitude,
+      image: desdeLaAgenda(p.main_image_path),
+      gallery: ((p.gallery_paths as string[] | null) ?? []).map((g) => desdeLaAgenda(g)).filter((g): g is string => !!g),
+    }));
+  } finally {
+    await sql.end();
+  }
+}
+
 const leerEspacios = (): EspacioAgenda[] =>
   ["espacios-culturales.json", "espacios-al-aire-libre.json"].flatMap((f) =>
     JSON.parse(fs.readFileSync(path.join(process.cwd(), "datos", "cultura", f), "utf8")).espacios);
@@ -134,7 +162,7 @@ async function importarEspacios(q: Q, transaccion: <T>(fn: (q: Q) => Promise<T>)
   const informe = { creados: [] as string[], fusionados: [] as { espacio: string; lugar: string; campos: string[] }[], sinCambios: [] as string[], dudosos: [] as { espacio: string; parecidos: string[] }[], fotosConError: [] as string[] };
   const escrituras: { sql: string; params: unknown[] }[] = [];
 
-  for (const e of leerEspacios()) {
+  for (const e of args.includes("--desde-base") ? await espaciosDeLaBase() : leerEspacios()) {
     const { slug, dudosos } = buscarLugar(e, lugares);
     const nuevo = await fotosLocales(espacioALugar(e), e.slug, informe.fotosConError);
     if (slug) {
@@ -158,13 +186,6 @@ async function importarEspacios(q: Q, transaccion: <T>(fn: (q: Q) => Promise<T>)
 }
 
 /* ---- eventos ---- */
-
-/**
- * La Agenda guarda sus fotos con una ruta propia («/media/eventos/…»): se completan con la dirección de su sitio
- * (AGENDA_SITIO_URL) para que --fotos las baje y las copie al portal.
- */
-const desdeLaAgenda = (ruta: string | null) =>
-  ruta && ruta.startsWith("/") ? new URL(ruta, process.env.AGENDA_SITIO_URL || "https://agendacultural.smt.gob.ar").href : ruta;
 
 async function eventosDeLaBase(): Promise<EventoOrigen[]> {
   const url = process.env.AGENDA_DATABASE_URL;
