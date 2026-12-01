@@ -189,7 +189,7 @@ export default async function Portada() {
             <Cabecera id="agenda-titulo" kicker={textosPagina.cultura.portada.kicker} titulo={textosPagina.cultura.portada.titulo}
               enlace={{ texto: textosPagina.cultura.portada.verAgenda, url: "/agenda" }} />
             <GrillaEventos ocurrencias={proximosAgenda} categorias={c.categoriasAgenda} />
-            <SemanaAgenda dias={semanaAgenda} categorias={c.categoriasAgenda} />
+            <SemanaAgenda dias={semanaAgenda} categorias={c.categoriasAgenda} ocurrencias={ocurrenciasAgenda} />
           </section>
           {categoriasConFechas.length > 0 && (
             <section className="franja-categorias" aria-labelledby="categorias-titulo" data-modulo="cultura">

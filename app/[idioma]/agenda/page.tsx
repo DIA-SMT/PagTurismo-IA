@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { AgendaFiltrable } from "@/components/AgendaFiltrable";
-import { GrillaEventos, SemanaAgenda } from "@/components/cultura/Agenda";
+import { GrillaEventos } from "@/components/cultura/Agenda";
 import { Vinculo as Link } from "@/components/i18n/Idioma";
 import { Icono } from "@/components/Iconos";
 import { EncabezadoPagina, Marca } from "@/components/Ui";
 import { contenido, ocurrenciasDeAgenda } from "@/lib/datos";
-import { categoriasPopulares, proximosDias, proximosEventos } from "@/lib/cultura/agenda";
-import { diaLocal, fechaAnual, mesCorto } from "@/lib/fechas";
+import { categoriasPopulares, proximosEventos } from "@/lib/cultura/agenda";
+import { fechaAnual, mesCorto } from "@/lib/fechas";
 import { alternativas, textosActuales } from "@/lib/i18n/servidor";
 import { rutas } from "@/lib/rutas";
 
@@ -46,13 +46,13 @@ export default async function Agenda() {
             <GrillaEventos ocurrencias={destacados} categorias={c.categoriasAgenda} />
           </section>
         )}
-        {ocurrencias.length > 0 && <SemanaAgenda dias={proximosDias(ocurrencias, diaLocal(ahora))} categorias={c.categoriasAgenda} />}
-        <p className="agenda-talleres">
-          <span>{textos.talleres.enLaAgenda}</span>
-          <Link className="enlace-flecha" href="/talleres">{textos.talleres.verTalleres} <Icono nombre="flecha" tamano={16} /></Link>
-        </p>
         <Suspense fallback={null}>
-          <AgendaFiltrable ocurrencias={ocurrencias} categorias={c.categoriasAgenda} populares={populares} ahoraServidor={ahora} />
+          <AgendaFiltrable ocurrencias={ocurrencias} categorias={c.categoriasAgenda} populares={populares} ahoraServidor={ahora} semana>
+            <p className="agenda-talleres">
+              <span>{textos.talleres.enLaAgenda}</span>
+              <Link className="enlace-flecha" href="/talleres">{textos.talleres.verTalleres} <Icono nombre="flecha" tamano={16} /></Link>
+            </p>
+          </AgendaFiltrable>
         </Suspense>
 
         <section className="grupo calendario-anual" id="calendario" aria-labelledby="calendario-titulo">

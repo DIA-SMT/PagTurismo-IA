@@ -31,6 +31,35 @@ test.describe("Agenda cultural", () => {
     await expect(page).toHaveURL(/\/agenda\?cuando=fecha&fecha=\d{4}-\d{2}-\d{2}/);
   });
 
+  test("en /agenda, cada día de la semana filtra ahí mismo y muestra una vista previa al pasar el mouse", async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 900 });
+    await page.goto("/agenda");
+    const dias = page.locator(".semana-agenda__dia");
+    await expect(dias).toHaveCount(7);
+    // El primer día con actividades (los eventos de prueba tienen fechas relativas a hoy).
+    const etiquetas = await dias.evaluateAll((d) => d.map((x) => x.getAttribute("aria-label") ?? ""));
+    const i = etiquetas.findIndex((e) => !/Sin actividades/.test(e));
+    expect(i, "algún día de la semana tiene actividades").toBeGreaterThanOrEqual(0);
+    const dia = dias.nth(i);
+    const cantidad = Number(etiquetas[i].match(/(\d+) actividades?$/)?.[1] ?? 1);
+
+    await dia.hover();
+    const vista = page.locator(".semana-agenda__item").nth(i).getByRole("tooltip");
+    await expect(vista).toBeVisible();
+    await expect(vista.locator("li")).toHaveCount(Math.min(cantidad, 4));
+
+    await dia.click();
+    await expect(dia).toHaveAttribute("aria-pressed", "true");
+    await expect(page).toHaveURL(/\?cuando=fecha&fecha=\d{4}-\d{2}-\d{2}/);
+    await expect(page.locator(".catalogo__estado")).toContainText(`${cantidad} actividad`);
+    await expect(page.locator(".catalogo__estado")).toBeInViewport();
+
+    // Otro clic en el mismo día vuelve a «Próximos».
+    await dia.click();
+    await expect(dia).toHaveAttribute("aria-pressed", "false");
+    await expect(page.getByRole("radio", { name: "Próximos" })).toBeChecked();
+  });
+
   test("en /agenda: destacados, atajos de categoría, vista de tarjetas y día siguiente", async ({ page }) => {
     await page.goto("/agenda");
     await expect(page.getByRole("heading", { name: "Para no perderse" })).toBeVisible();

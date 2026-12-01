@@ -5,9 +5,11 @@
  * las categorías de su portada), con el sistema de diseño del portal. Las usan la portada y /agenda.
  */
 
+import { useEffect, useId, useRef, useState } from "react";
+
 import { Icono } from "@/components/Iconos";
 import { Vinculo as Link, useIdioma, useTextos } from "@/components/i18n/Idioma";
-import type { DiaSemana, OcurrenciaAgenda } from "@/lib/cultura/agenda";
+import { actividadesDelDia, type DiaSemana, type OcurrenciaAgenda } from "@/lib/cultura/agenda";
 import { emojiDeCategoria } from "@/lib/cultura/emojis";
 import { fechaDeTarjeta, horaDeTarjeta } from "@/lib/fechas";
 import { LOCALE } from "@/lib/i18n/config";
@@ -88,35 +90,97 @@ export function GrillaEventos({ ocurrencias, categorias, titulo }: {
   );
 }
 
-/** Los próximos siete días con cuántas actividades tiene cada uno; cada día abre la agenda en esa fecha. */
-export function SemanaAgenda({ dias, categorias }: { dias: DiaSemana[]; categorias: CategoriaAgenda[] }) {
+const MAX_VISTA_PREVIA = 4;
+
+/**
+ * Los próximos siete días con cuántas actividades tiene cada uno. Con `elegir` (en /agenda) cada día es un
+ * botón que filtra la agenda ahí mismo; sin él (en la portada), un enlace a la agenda en esa fecha. Con
+ * `ocurrencias`, al pasar el mouse (o llegar con el teclado) muestra una vista previa de lo que pasa ese día.
+ */
+export function SemanaAgenda({ dias, categorias, ocurrencias, elegido, elegir }: {
+  dias: DiaSemana[];
+  categorias: CategoriaAgenda[];
+  ocurrencias?: OcurrenciaAgenda[];
+  /** El día que está filtrando la agenda (se marca). */
+  elegido?: string;
+  elegir?: (dia: string) => void;
+}) {
   const idioma = useIdioma();
   const { cultura: t } = useTextos();
   const mapa = new Map(categorias.map((k) => [k.id, k]));
   const fmtDia = new Intl.DateTimeFormat(LOCALE[idioma].intl, { weekday: "short", timeZone: "UTC" });
   const fmtLargo = new Intl.DateTimeFormat(LOCALE[idioma].intl, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
   const cantidad = (n: number) => (n === 0 ? t.semana.sinActividades : n === 1 ? t.semana.unaActividad : formatear(t.semana.actividades, { n }));
+  const id = useId();
+  // El día con la vista previa abierta. Con el mouse, un instante de espera para no abrirla al pasar de largo.
+  const [vistaDe, setVistaDe] = useState<string>();
+  const espera = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(espera.current), []);
+  const abrir = (dia: string, demora = 0) => { clearTimeout(espera.current); espera.current = setTimeout(() => setVistaDe(dia), demora); };
+  const cerrar = () => { clearTimeout(espera.current); setVistaDe(undefined); };
   return (
-    <section className="semana-agenda" aria-labelledby="semana-agenda-titulo">
+    <section className="semana-agenda" aria-labelledby={`${id}-titulo`}>
       <div className="semana-agenda__cabecera">
-        <h3 id="semana-agenda-titulo">{t.semana.titulo}</h3>
+        <h3 id={`${id}-titulo`}>{t.semana.titulo}</h3>
         <Link className="enlace-flecha" href="/agenda?vista=calendario">{t.semana.verCalendario} <Icono nombre="flecha" tamano={16} /></Link>
       </div>
       <ol>
         {dias.map((d, i) => {
           const fecha = new Date(`${d.dia}T12:00:00Z`);
           const nombre = i === 0 ? t.semana.hoy : i === 1 ? t.semana.manana : fmtDia.format(fecha).replace(".", "");
+          const clase = `semana-agenda__dia${i === 0 ? " semana-agenda__dia--hoy" : ""}${d.eventos ? "" : " semana-agenda__dia--vacio"}${elegido === d.dia ? " semana-agenda__dia--elegido" : ""}`;
+          const etiqueta = `${fmtLargo.format(fecha)}: ${cantidad(d.eventos)}`;
+          const delDia = ocurrencias && d.eventos ? actividadesDelDia(ocurrencias, d.dia) : [];
+          const idVista = `${id}-vista-${d.dia}`;
+          const contenido = (
+            <>
+              <small>{nombre}</small>
+              <strong>{Number(d.dia.slice(8))}</strong>
+              <span className="semana-agenda__puntos" aria-hidden="true">
+                {d.rubros.slice(0, 3).map((r) => <span key={r} className={`tono tono--${mapa.get(r)?.tono ?? 0}`} />)}
+              </span>
+              <span className="semana-agenda__cantidad">{cantidad(d.eventos)}</span>
+            </>
+          );
           return (
-            <li key={d.dia}>
-              <Link className={`semana-agenda__dia${i === 0 ? " semana-agenda__dia--hoy" : ""}${d.eventos ? "" : " semana-agenda__dia--vacio"}`}
-                href={`/agenda?cuando=fecha&fecha=${d.dia}`} aria-label={`${fmtLargo.format(fecha)}: ${cantidad(d.eventos)}`}>
-                <small>{nombre}</small>
-                <strong>{Number(d.dia.slice(8))}</strong>
-                <span className="semana-agenda__puntos" aria-hidden="true">
-                  {d.rubros.slice(0, 3).map((r) => <span key={r} className={`tono tono--${mapa.get(r)?.tono ?? 0}`} />)}
-                </span>
-                <span className="semana-agenda__cantidad">{cantidad(d.eventos)}</span>
-              </Link>
+            <li key={d.dia} className="semana-agenda__item"
+              onPointerEnter={(e) => e.pointerType === "mouse" && delDia.length > 0 && abrir(d.dia, 120)}
+              onPointerLeave={(e) => e.pointerType === "mouse" && cerrar()}
+              onFocus={(e) => (e.target as HTMLElement).matches(":focus-visible") && delDia.length > 0 && abrir(d.dia)}
+              onBlur={cerrar}>
+              {elegir ? (
+                <button type="button" className={clase} aria-pressed={elegido === d.dia} aria-label={etiqueta}
+                  aria-describedby={vistaDe === d.dia ? idVista : undefined} onClick={() => { cerrar(); elegir(d.dia); }}>
+                  {contenido}
+                </button>
+              ) : (
+                <Link className={clase} href={`/agenda?cuando=fecha&fecha=${d.dia}`} aria-label={etiqueta}
+                  aria-describedby={vistaDe === d.dia ? idVista : undefined}>
+                  {contenido}
+                </Link>
+              )}
+              {vistaDe === d.dia && delDia.length > 0 && (
+                <div className="semana-agenda__vista" id={idVista} role="tooltip">
+                  <p className="semana-agenda__vista-fecha">{fmtLargo.format(fecha)}</p>
+                  <ul>
+                    {delDia.slice(0, MAX_VISTA_PREVIA).map((o) => (
+                      <li key={o.evento}>
+                        <span className="semana-agenda__vista-hora">
+                          {o.inicio.slice(0, 10) === d.dia ? horaDeTarjeta(o.inicio, idioma) || t.semana.todoElDia : t.semana.enCurso}
+                        </span>
+                        <span>
+                          <strong>{o.titulo}</strong>
+                          {o.lugar && <small>{o.lugar}</small>}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="semana-agenda__vista-pie">
+                    {delDia.length > MAX_VISTA_PREVIA && `${formatear(t.semana.mas, { n: delDia.length - MAX_VISTA_PREVIA })} · `}
+                    {t.semana.verTodas}
+                  </p>
+                </div>
+              )}
             </li>
           );
         })}

@@ -63,6 +63,10 @@ export const cultura = definir({
       sinActividades: "Sin actividades",
       unaActividad: "1 actividad",
       actividades: "{n} actividades",
+      mas: "y {n} más",
+      verTodas: "Hacé clic para verlas todas",
+      enCurso: "En curso",
+      todoElDia: "Todo el día",
     },
     categorias: {
       titulo: "Explorá por categoría",
@@ -172,6 +176,10 @@ export const cultura = definir({
       sinActividades: "No activities",
       unaActividad: "1 activity",
       actividades: "{n} activities",
+      mas: "and {n} more",
+      verTodas: "Click to see them all",
+      enCurso: "Ongoing",
+      todoElDia: "All day",
     },
     categorias: {
       titulo: "Browse by category",
@@ -281,6 +289,10 @@ export const cultura = definir({
       sinActividades: "Sem atividades",
       unaActividad: "1 atividade",
       actividades: "{n} atividades",
+      mas: "e mais {n}",
+      verTodas: "Clique para ver todas",
+      enCurso: "Em andamento",
+      todoElDia: "O dia todo",
     },
     categorias: {
       titulo: "Explore por categoria",
