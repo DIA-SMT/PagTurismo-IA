@@ -485,3 +485,14 @@
 .alojamiento__acciones a:hover { text-decoration: underline; }
 .alojamientos__fuente { display: flex; gap: var(--sp-2); align-items: flex-start; margin-top: var(--sp-6); color: var(--c-ink-soft); font-size: 0.85rem; }
 .alojamientos__fuente svg { flex: none; margin-top: 2px; }
+
+/*
+ * Ilustraciones del portal (/stickers/…) usadas como imagen de una ficha que todavía no tiene foto: se muestran
+ * enteras y centradas sobre un fondo suave, como en Sabores, en vez de recortarse como una foto.
+ */
+.item__foto img[src*="stickers"], .ficha__foto-marco img[src*="stickers"], .espacio__foto img[src*="stickers"], .tarjeta-evento__foto img[src*="stickers"] {
+  padding: 10%;
+  object-fit: contain !important;
+  background: var(--c-azul-50);
+  filter: drop-shadow(0 10px 14px #0b2a5226);
+}
