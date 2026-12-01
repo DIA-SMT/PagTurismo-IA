@@ -145,7 +145,7 @@ export function AsistentePanel({ nombre, sugerencias }: { nombre: string; sugere
               <Icono nombre="flecha" tamano={18} />
             </button>
           </form>
-          <p className="adm-asistente__aviso">Asistente con IA: puede equivocarse. No le compartas contraseñas ni datos personales.</p>
+          <p className="adm-asistente__aviso">Respuestas con IA a partir de la guía del panel. No le compartas contraseñas ni datos personales.</p>
         </section>
       )}
     </>
