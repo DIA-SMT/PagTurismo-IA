@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
-  contarPorDia, filtrarAgenda, filtrosAUrl, intensidad, leerFiltrosAgenda, opcionesConFechas, semanasDelMes, sumarMeses,
+  actividadesDelDia, contarPorDia, filtrarAgenda, filtrosAUrl, intensidad, leerFiltrosAgenda, opcionesConFechas, semanasDelMes, sumarMeses,
   type FiltrosAgenda, type OcurrenciaAgenda,
 } from "../lib/cultura/agenda.ts";
 import { icsDeEvento, plegar } from "../lib/cultura/ics.ts";
@@ -27,6 +27,20 @@ const LISTA: OcurrenciaAgenda[] = [
 ];
 
 const filtros = (f: Partial<FiltrosAgenda> = {}): FiltrosAgenda => ({ cuando: "proximos", fecha: "", q: "", rubro: "", lugar: "", area: "", gratis: false, ...f });
+
+describe("vista previa de un día de la semana", () => {
+  it("trae lo del día por hora, con las muestras en curso y sin las canceladas", () => {
+    assert.deepEqual(actividadesDelDia(LISTA, "2026-11-21").map((o) => o.evento), ["muestra", "feria", "obra"]);
+    assert.deepEqual(actividadesDelDia(LISTA, "2026-11-25").map((o) => o.evento), ["muestra"]);
+  });
+
+  it("cuenta lo mismo que el calendario", () => {
+    const conteo = contarPorDia(LISTA, "2026-11");
+    for (const dia of ["2026-11-18", "2026-11-21", "2026-11-22", "2026-11-25"]) {
+      assert.equal(actividadesDelDia(LISTA, dia).length, conteo.get(dia)?.eventos ?? 0, dia);
+    }
+  });
+});
 
 describe("filtros de la agenda", () => {
   it("saca lo que ya terminó y deja lo cancelado rotulado", () => {

@@ -173,6 +173,18 @@ export function semanasDelMes(mes: string): (string | null)[][] {
 export type DiaCalendario = { eventos: number; rubros: string[] };
 
 /**
+ * Lo que pasa un día (para la vista previa de la semana): las mismas fechas que cuenta contarPorDia, una por
+ * evento, ordenadas por hora. Una muestra de varios días aparece en cada uno de ellos.
+ */
+export function actividadesDelDia(ocurrencias: OcurrenciaAgenda[], dia: string): OcurrenciaAgenda[] {
+  const vistos = new Set<string>();
+  return ocurrencias
+    .filter((o) => o.estado !== "cancelado" && seSuperpone(o, rangoDelDia(dia)))
+    .sort((a, b) => a.inicio.localeCompare(b.inicio))
+    .filter((o) => !vistos.has(o.evento) && vistos.add(o.evento));
+}
+
+/**
  * Cuántos eventos distintos hay cada día del mes (una muestra de varios días cuenta en cada día)
  * y sus categorías más frecuentes. Las fechas canceladas no cuentan.
  */

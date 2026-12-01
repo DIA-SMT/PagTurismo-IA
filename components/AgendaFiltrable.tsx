@@ -1,17 +1,17 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { Icono } from "./Iconos";
 import { Vinculo as Link, useIdioma, useTextos } from "@/components/i18n/Idioma";
 import {
   CUANDOS, contarPorDia, esMes, filtrarAgenda, filtrosAUrl, hayFiltrosDeContenido, intensidad, leerFiltrosAgenda, mesDe,
-  opcionesConFechas, semanasDelMes, sumarMeses, type FiltrosAgenda, type OcurrenciaAgenda,
+  opcionesConFechas, proximosDias, semanasDelMes, sumarMeses, type FiltrosAgenda, type OcurrenciaAgenda,
 } from "@/lib/cultura/agenda";
 import { AREAS } from "@/lib/cultura/areas";
 import { formatear } from "@/lib/i18n/definir";
-import { GrillaEventos } from "@/components/cultura/Agenda";
+import { GrillaEventos, SemanaAgenda } from "@/components/cultura/Agenda";
 import { LOCALE } from "@/lib/i18n/config";
 import { aInstante, diaLocal, soloDia } from "@/lib/fechas";
 import type { CategoriaAgenda } from "@/lib/tipos";
@@ -35,7 +35,11 @@ const moverDia = (dia: string, n: number) => {
  * propio reloj (siempre en hora de Tucumán) para que «Hoy» no quede desactualizado. Los filtros
  * y la vista quedan en la URL, así una búsqueda se comparte y se recupera al volver de una ficha.
  */
-export function AgendaFiltrable({ ocurrencias, categorias, populares = [], ahoraServidor }: {
+export function AgendaFiltrable({ ocurrencias, categorias, populares = [], ahoraServidor, semana = false, children }: {
+  /** Muestra arriba «La semana en la agenda»: cada día filtra la agenda ahí mismo. */
+  semana?: boolean;
+  /** Lo que va entre la semana y los filtros. */
+  children?: ReactNode;
   /** Categorías con más actividades por venir: atajos arriba del buscador. */
   populares?: { id: string; eventos: number }[];
   ocurrencias: OcurrenciaAgenda[];
@@ -53,6 +57,18 @@ export function AgendaFiltrable({ ocurrencias, categorias, populares = [], ahora
   const [panelAbierto, setPanelAbierto] = useState(false);
   const id = useId();
   const { agenda: t, cultura: tc } = useTextos();
+  const resultados = useRef<HTMLParagraphElement>(null);
+  const dias = useMemo(() => (semana ? proximosDias(ocurrencias, hoy) : []), [semana, ocurrencias, hoy]);
+  const diaElegido = f.cuando === "fecha" ? f.fecha : f.cuando === "hoy" ? hoy : undefined;
+  // Un día de la semana: filtra esa fecha (o vuelve a «Próximos» si ya estaba elegida) y baja a los resultados.
+  const elegirDia = (dia: string) => {
+    setF((x) => (x.cuando === "fecha" && x.fecha === dia) || (x.cuando === "hoy" && dia === hoy)
+      ? { ...x, cuando: "proximos", fecha: "" }
+      : { ...x, cuando: "fecha", fecha: dia });
+    setMes(mesDe(dia));
+    const suave = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    requestAnimationFrame(() => resultados.current?.scrollIntoView({ behavior: suave ? "smooth" : "auto", block: "start" }));
+  };
 
   useEffect(() => setAhora(Date.now()), []);
 
@@ -131,6 +147,10 @@ export function AgendaFiltrable({ ocurrencias, categorias, populares = [], ahora
 
   return (
     <div className="agenda-filtrable" data-modulo="cultura">
+      {dias.length > 0 && (
+        <SemanaAgenda dias={dias} categorias={categorias} ocurrencias={ocurrencias} elegido={diaElegido} elegir={elegirDia} />
+      )}
+      {children}
       <div className="agenda-barra">
         <div className="segmentado segmentado--grande" role="radiogroup" aria-label={t.filtro.cuando}>
           {CUANDOS.map((p) => (
@@ -211,7 +231,7 @@ export function AgendaFiltrable({ ocurrencias, categorias, populares = [], ahora
         />
       )}
 
-      <p className="catalogo__estado" aria-live="polite">
+      <p className="catalogo__estado" aria-live="polite" ref={resultados}>
         <span><strong>{lista.length}</strong> {lista.length === 1 ? t.actividad : t.actividades}</span>
         {hayFiltrosDeContenido(f) && (
           <button type="button" className="chip chip--limpiar" onClick={limpiar}>
