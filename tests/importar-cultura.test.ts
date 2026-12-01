@@ -57,6 +57,16 @@ describe("espacios de la Agenda → lugares", () => {
     const otra = fusionarLugar(datos, nuevo);
     assert.deepEqual(otra.cambios, [], "fusionar dos veces no cambia nada");
   });
+
+  it("un horario sin texto cuenta como vacío y se completa; uno con texto no se toca", () => {
+    const nuevo = espacioALugar({ ...espacios[0], slug: "x", opening_hours: { lineas: ["Martes a viernes: 9 a 13 h"] } });
+    const sinTexto = fusionarLugar({ titulo: "Museo", horario: { texto: "", confirmado: false } }, nuevo);
+    assert.ok(sinTexto.cambios.includes("horario"));
+    assert.equal((sinTexto.datos.horario as { texto: string }).texto, "Martes a viernes: 9 a 13 h");
+    const conTexto = fusionarLugar({ titulo: "Museo", horario: { texto: "Lo que cargó el equipo", confirmado: true } }, nuevo);
+    assert.ok(!conTexto.cambios.includes("horario"));
+    assert.equal((conTexto.datos.horario as { texto: string }).texto, "Lo que cargó el equipo");
+  });
 });
 
 describe("eventos → contenidos", () => {
