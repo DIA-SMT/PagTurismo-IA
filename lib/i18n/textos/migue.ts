@@ -15,7 +15,7 @@ export const migue = definir({
     nuevaCorto: "Charla nueva",
     globo: "¿Te ayudo?",
     hola: "¡Hola! Soy Migue 👋 Te ayudo a armar tu visita a San Miguel de Tucumán: qué ver, qué comer, recorridos y cómo moverte.",
-    aviso: "Soy un asistente automático y puedo equivocarme: confirmá horarios y precios antes de ir. No hace falta que me compartas datos personales.",
+    aviso: "Soy un asistente automático. Confirmá horarios y precios antes de ir. No hace falta que me compartas datos personales.",
     sugerencias: [
       "Tengo un día en la ciudad, ¿qué hago?",
       "¿Dónde pruebo una empanada tucumana?",
@@ -39,7 +39,7 @@ export const migue = definir({
     nuevaCorto: "New chat",
     globo: "Need a hand?",
     hola: "Hi! I'm Migue 👋 I'll help you plan your visit to San Miguel de Tucumán: what to see, what to eat, tours and getting around.",
-    aviso: "I'm an automated assistant and I can make mistakes: check opening hours and prices before you go. You don't need to share personal information with me.",
+    aviso: "I'm an automated assistant. Check opening hours and prices before you go. You don't need to share personal information with me.",
     sugerencias: [
       "I have one day in the city, what should I do?",
       "Where can I try a Tucumán-style empanada?",
@@ -63,7 +63,7 @@ export const migue = definir({
     nuevaCorto: "Nova conversa",
     globo: "Posso ajudar?",
     hola: "Olá! Sou o Migue 👋 Te ajudo a planejar sua visita a San Miguel de Tucumán: o que ver, o que comer, roteiros e como se locomover.",
-    aviso: "Sou um assistente automático e posso errar: confirme horários e preços antes de ir. Você não precisa compartilhar dados pessoais comigo.",
+    aviso: "Sou um assistente automático. Confirme horários e preços antes de ir. Você não precisa compartilhar dados pessoais comigo.",
     sugerencias: [
       "Tenho um dia na cidade, o que faço?",
       "Onde provo uma empanada tucumana?",
