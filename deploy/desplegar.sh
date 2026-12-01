@@ -23,6 +23,13 @@ echo "== Desplegando $RAMA ($SHA) en $VER"
 sudo -u "$APP" git clone --quiet --depth 1 --branch "$RAMA" "$REPO" "$VER"
 cd "$VER"
 sudo -u "$APP" ln -s ../../compartido/.env .env
+# Identificador de este despliegue: con él, una página abierta antes de actualizar se recarga sola en vez de
+# fallar al guardar (next.config.ts lo lee al compilar y al arrancar).
+basename "$VER" | sudo -u "$APP" tee .deployment-id >/dev/null
+# Clave fija para las acciones del servidor (se crea una sola vez, no se muestra): ver la guía de Next.js.
+if ! grep -q '^NEXT_SERVER_ACTIONS_ENCRYPTION_KEY=' "$RAIZ/compartido/.env"; then
+  echo "NEXT_SERVER_ACTIONS_ENCRYPTION_KEY=$(openssl rand -base64 32)" >> "$RAIZ/compartido/.env"
+fi
 sudo -u "$APP" npm ci --no-audit --no-fund
 sudo -u "$APP" npm run build
 sudo -u "$APP" npm run db:migrar

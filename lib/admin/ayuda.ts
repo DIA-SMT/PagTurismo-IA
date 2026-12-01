@@ -34,7 +34,7 @@ Si una ficha deja de estar vigente, conviene despublicarla en vez de borrarla. T
   },
   {
     titulo: "Fotos",
-    texto: `Se suben desde el campo de imagen de cada ficha (JPG, PNG o WebP, hasta 4 MB). El sistema las achica y les quita los datos de ubicación. Cada foto pide texto alternativo (qué se ve, para lectores de pantalla), crédito y permiso de uso.`,
+    texto: `Se suben desde el campo de imagen de cada ficha (JPG, PNG o WebP; las del celular sirven tal cual). El sistema las achica y les quita los datos de ubicación. Cada foto pide texto alternativo (qué se ve, para lectores de pantalla), crédito y permiso de uso.`,
   },
   {
     titulo: "Agenda cultural",

@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useActionState, useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
 
 import { Icono } from "@/components/Iconos";
-import { MensajeAccion } from "@/components/admin/Piezas";
+import { Aviso, MensajeAccion } from "@/components/admin/Piezas";
+import { MENSAJE_SIN_CONEXION, achicarFoto, borrarPendiente, conRespaldo, guardarPendiente, leerPendiente } from "@/components/admin/proteccion";
 import { guardarConfiguracion, guardarFicha, subirFoto } from "@/app/admin/acciones";
 import { estadoInicial, type EstadoAccion } from "@/lib/admin/acciones";
 import { ESQUEMAS, ESQUEMA_CATEGORIAS_AGENDA, ESQUEMA_SITIO, ESQUEMA_TEMAS, type Campo } from "@/lib/admin/esquemas";
@@ -71,8 +72,11 @@ export function FormularioFicha({ esquemaId, modo, inicial, estado: estadoGuarda
   const [sucio, setSucio] = useState(false);
   /** Qué se edita: el original en español o las traducciones a un idioma. */
   const [vista, setVista] = useState<"es" | (typeof IDIOMAS_TRADUCCION)[number]>("es");
+  // Lo escrito queda en este navegador mientras no se guarda: si algo falla o hay que recargar, se recupera.
+  const formulario = `${modo}:${esquemaId}:${slugOriginal || "nueva"}`;
+  const [recuperado, setRecuperado] = useState(false);
   const [resultado, enviar, enviando] = useActionState<EstadoAccion, FormData>(
-    modo === "ficha" ? guardarFicha : guardarConfiguracion,
+    conRespaldo(modo === "ficha" ? guardarFicha : guardarConfiguracion),
     estadoInicial,
   );
   const idFormulario = useId();
@@ -89,10 +93,38 @@ export function FormularioFicha({ esquemaId, modo, inicial, estado: estadoGuarda
     if (nueva && !slugTocado) setSlug(slugDe(String(datos.titulo ?? "")));
   }, [datos.titulo, nueva, slugTocado]);
 
-  // Tras guardar bien, el formulario deja de estar "sucio".
+  // Tras guardar bien, el formulario deja de estar "sucio" y se olvida lo guardado en el navegador.
   useEffect(() => {
-    if (resultado.ok) setSucio(false);
-  }, [resultado]);
+    if (resultado.ok) { setSucio(false); setRecuperado(false); borrarPendiente(formulario); }
+  }, [resultado, formulario]);
+
+  // Al abrir: si quedó algo sin guardar de esta misma ficha (en las últimas horas), se recupera.
+  useEffect(() => {
+    const p = leerPendiente<{ datos: Json; estado: typeof estadoGuardado; slug: string }>(formulario);
+    if (!p) return;
+    setDatos(p.datos);
+    setEstado(p.estado);
+    if (p.slug) { setSlug(p.slug); setSlugTocado(true); }
+    setSucio(true);
+    setRecuperado(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Mientras haya cambios sin guardar, se copian al navegador (un instante después de cada cambio).
+  useEffect(() => {
+    if (!sucio) return;
+    const espera = setTimeout(() => guardarPendiente(formulario, { datos, estado, slug }), 400);
+    return () => clearTimeout(espera);
+  }, [sucio, datos, estado, slug, formulario]);
+
+  const descartarRecuperado = () => {
+    borrarPendiente(formulario);
+    setDatos(inicial);
+    setEstado(estadoGuardado);
+    setSlug(slugOriginal);
+    setSucio(false);
+    setRecuperado(false);
+  };
 
   // Avisa antes de salir con cambios sin guardar.
   useEffect(() => {
@@ -114,6 +146,12 @@ export function FormularioFicha({ esquemaId, modo, inicial, estado: estadoGuarda
   return (
     <div className="adm-grilla adm-grilla--ficha" ref={raiz}>
       <form id={idFormulario} action={enviar} className="adm-lista" noValidate>
+        {recuperado && (
+          <Aviso tono="info">
+            Recuperamos lo que habías escrito y todavía no se guardó. Revisalo y guardá.{" "}
+            <button type="button" className="adm-enlace-boton" onClick={descartarRecuperado}>Descartar y volver a lo guardado</button>
+          </Aviso>
+        )}
         <input type="hidden" name="coleccion" value={esquema.id} />
         <input type="hidden" name="slugOriginal" value={modo === "configuracion" ? esquemaId : slugOriginal} />
         <input type="hidden" name="datos" value={JSON.stringify(datos)} />
@@ -442,14 +480,21 @@ function CampoImagen({ campo, ruta, ctx }: { campo: Campo; ruta: Ruta; ctx: Cont
   const elegir = (f: File | undefined) => {
     if (!f) return;
     setProblema("");
-    const datos = new FormData();
-    datos.set("archivo", f);
-    datos.set("coleccion", ctx.coleccion);
     iniciar(async () => {
-      const r = await subirFoto(datos);
-      if (r.error) setProblema(r.error);
-      else if (r.src) ctx.cambiar(ruta, { ...imagen, src: r.src, credito: imagen.credito ?? "", permiso: imagen.permiso ?? "" });
-      if (archivo.current) archivo.current.value = "";
+      try {
+        // Las fotos grandes (las del celular) se achican antes de subir.
+        const foto = await achicarFoto(f);
+        const datos = new FormData();
+        datos.set("archivo", foto, foto.name);
+        datos.set("coleccion", ctx.coleccion);
+        const r = await subirFoto(datos);
+        if (r.error) setProblema(r.error);
+        else if (r.src) ctx.cambiar(ruta, { ...imagen, src: r.src, credito: imagen.credito ?? "", permiso: imagen.permiso ?? "" });
+      } catch {
+        setProblema(MENSAJE_SIN_CONEXION);
+      } finally {
+        if (archivo.current) archivo.current.value = "";
+      }
     });
   };
 
@@ -475,7 +520,7 @@ function CampoImagen({ campo, ruta, ctx }: { campo: Campo; ruta: Ruta; ctx: Cont
                 Quitar
               </button>
             )}
-            <span className="adm-campo__ayuda">JPG, PNG o WebP, hasta 4 MB. Se le quitan los datos de ubicación.</span>
+            <span className="adm-campo__ayuda">JPG, PNG o WebP. Las fotos grandes se achican solas y se les quitan los datos de ubicación.</span>
           </div>
           {problema && <span className="adm-campo__error" role="alert">{problema}</span>}
           {error && <span className="adm-campo__error">{error}</span>}
@@ -505,7 +550,7 @@ export function FormularioBorrar({ coleccion, slug, accion }: {
   slug: string;
   accion: (previo: EstadoAccion, form: FormData) => Promise<EstadoAccion>;
 }) {
-  const [resultado, enviar, enviando] = useActionState(accion, estadoInicial);
+  const [resultado, enviar, enviando] = useActionState(conRespaldo(accion), estadoInicial);
   const id = useId();
   return (
     <section className="adm-tarjeta">
@@ -621,11 +666,17 @@ function CampoRutaImagen({ campo, ruta, ctx }: { campo: Campo; ruta: Ruta; ctx: 
     if (!f) return;
     setProblema("");
     setNota("");
-    const datos = new FormData();
-    datos.set("archivo", f);
-    datos.set("coleccion", ctx.coleccion);
     iniciar(async () => {
-      const r = await subirFoto(datos);
+      let r: Awaited<ReturnType<typeof subirFoto>>;
+      try {
+        const foto = await achicarFoto(f);
+        const datos = new FormData();
+        datos.set("archivo", foto, foto.name);
+        datos.set("coleccion", ctx.coleccion);
+        r = await subirFoto(datos);
+      } catch {
+        r = { error: MENSAJE_SIN_CONEXION };
+      }
       if (r.error) setProblema(r.error);
       else if (r.src) {
         ctx.cambiar(ruta, r.src);
@@ -654,7 +705,7 @@ function CampoRutaImagen({ campo, ruta, ctx }: { campo: Campo; ruta: Ruta; ctx: 
               <input ref={archivo} type="file" accept="image/jpeg,image/png,image/webp" className="adm-oculto" disabled={subiendo}
                 onChange={(e) => elegir(e.target.files?.[0])} />
             </label>
-            <span className="adm-campo__ayuda">JPG, PNG o WebP, hasta 4 MB. Un PNG con fondo transparente lo conserva.</span>
+            <span className="adm-campo__ayuda">JPG, PNG o WebP; las fotos grandes se achican solas. Un PNG con fondo transparente lo conserva.</span>
           </div>
           <input id={id} className="adm-input" value={src} placeholder="/stickers/… o /fotos/…"
             aria-invalid={!!error} aria-describedby={`${id}-ayuda`}

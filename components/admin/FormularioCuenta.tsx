@@ -4,6 +4,7 @@ import { useActionState } from "react";
 
 import { Icono } from "@/components/Iconos";
 import { MensajeAccion } from "@/components/admin/Piezas";
+import { conRespaldo } from "@/components/admin/proteccion";
 import { estadoInicial, type EstadoAccion } from "@/lib/admin/acciones";
 import { DESCRIPCION_ROL, MODULOS, NOMBRE_MODULO, NOMBRE_ROL, ROLES, type Modulo, type Rol } from "@/lib/permisos";
 
@@ -38,7 +39,7 @@ function CamposPermisos({ rol, modulos, error }: { rol?: Rol; modulos?: Modulo[]
 
 /** Alta de una cuenta. */
 export function FormularioNuevaCuenta({ accion }: { accion: Accion }) {
-  const [r, enviar, enviando] = useActionState(accion, estadoInicial);
+  const [r, enviar, enviando] = useActionState(conRespaldo(accion), estadoInicial);
   const e = r.errores ?? {};
   return (
     <form action={enviar} className="adm-lista" noValidate>
@@ -71,7 +72,7 @@ export function FormularioNuevaCuenta({ accion }: { accion: Accion }) {
 
 /** Rol, módulos y estado de una cuenta existente. */
 export function FormularioPermisos({ accion, uid, rol, modulos, activo }: { accion: Accion; uid: string; rol: Rol; modulos: Modulo[]; activo: boolean }) {
-  const [r, enviar, enviando] = useActionState(accion, estadoInicial);
+  const [r, enviar, enviando] = useActionState(conRespaldo(accion), estadoInicial);
   return (
     <form action={enviar} className="adm-lista">
       <input type="hidden" name="uid" value={uid} />

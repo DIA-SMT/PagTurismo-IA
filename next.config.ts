@@ -6,7 +6,22 @@ import { redireccionesHeredadas } from "./lib/redirecciones";
 
 const supabase = process.env.NEXT_PUBLIC_SUPABASE_URL ? new URL(process.env.NEXT_PUBLIC_SUPABASE_URL) : null;
 
+/**
+ * Identificador de este despliegue (lo escribe deploy/desplegar.sh en .deployment-id). Next.js lo usa contra el
+ * «version skew»: una página abierta antes de actualizar se recarga sola al navegar, en vez de fallar al guardar.
+ * El panel lo compara con el del servidor para avisar que hay una versión nueva. En desarrollo no hay.
+ */
+const DESPLIEGUE = (() => {
+  try {
+    return fs.readFileSync(path.join(process.cwd(), ".deployment-id"), "utf8").trim() || undefined;
+  } catch {
+    return undefined;
+  }
+})();
+
 const nextConfig: NextConfig = {
+  deploymentId: DESPLIEGUE,
+  env: { NEXT_PUBLIC_VERSION_PANEL: DESPLIEGUE ?? "" },
   // Permite levantar una segunda copia (por ejemplo, en modo local para pruebas) sin pisar la
   // carpeta de compilación de la que ya está corriendo.
   distDir: process.env.DIRECTORIO_NEXT || ".next",
@@ -18,8 +33,9 @@ const nextConfig: NextConfig = {
     "/**": ["./supabase/migrations/*.sql", "./supabase/local/*.sql", "./supabase/semilla/**/*.json", "./lib/buses/sql/**/*.sql", "./datos/cultura/*.json"],
   },
   experimental: {
-    // Fotos que sube el equipo desde el panel. Vercel corta en 4,5 MB.
-    serverActions: { bodySizeLimit: "4mb" },
+    // Fotos que sube el equipo desde el panel: el navegador las achica antes (components/admin/proteccion.ts);
+    // esto es el margen. En la VPS, nginx acepta hasta 20 MB.
+    serverActions: { bodySizeLimit: "10mb" },
   },
   images: {
     // 90 para las panorámicas del hero, que se ven a pantalla completa;

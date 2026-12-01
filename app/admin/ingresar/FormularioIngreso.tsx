@@ -3,11 +3,12 @@
 import { useActionState } from "react";
 
 import { MensajeAccion } from "@/components/admin/Piezas";
+import { conRespaldo } from "@/components/admin/proteccion";
 import { estadoInicial } from "@/lib/admin/acciones";
 import { ingresarAlPanel } from "./acciones";
 
 export function FormularioIngreso() {
-  const [estado, enviar, enviando] = useActionState(ingresarAlPanel, estadoInicial);
+  const [estado, enviar, enviando] = useActionState(conRespaldo(ingresarAlPanel), estadoInicial);
   return (
     <form action={enviar} noValidate>
       <MensajeAccion estado={estado} />
