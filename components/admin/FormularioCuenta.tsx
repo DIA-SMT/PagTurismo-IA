@@ -56,7 +56,7 @@ export function FormularioNuevaCuenta({ accion }: { accion: Accion }) {
         <div className="adm-campo">
           <label className="adm-campo__etiqueta" htmlFor="cuenta-clave">Contraseña inicial</label>
           <input id="cuenta-clave" name="clave" type="password" className="adm-input" autoComplete="new-password" aria-invalid={!!e.clave} />
-          <span className="adm-campo__ayuda">Mínimo 10 caracteres. Pasala por un canal seguro; se cambia con «npm run cuentas -- clave».</span>
+          <span className="adm-campo__ayuda">Mínimo 6 caracteres. Pasala por un canal seguro; se cambia con «npm run cuentas -- clave».</span>
           {e.clave && <span className="adm-campo__error">{e.clave}</span>}
         </div>
         <CamposPermisos error={e.modulos} />
