@@ -42,6 +42,9 @@ export default async function LayoutPanel({ children }: { children: React.ReactN
                   {admin.rol !== "superadmin" && admin.modulos.length > 0 && ` · ${admin.modulos.map((m) => NOMBRE_MODULO[m]).join(", ")}`}
                 </small>
               </span>
+              <Link className="adm-boton adm-boton--secundario adm-boton--chico" href="/admin/cuenta">
+                <Icono nombre="persona" tamano={16} /> Mi cuenta
+              </Link>
               <form action={salirDelPanel}>
                 <button type="submit" className="adm-boton adm-boton--secundario adm-boton--chico">
                   <Icono nombre="salir" tamano={16} /> Salir

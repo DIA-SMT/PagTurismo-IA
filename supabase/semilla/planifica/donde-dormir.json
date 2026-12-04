@@ -1,21 +1,21 @@
 {
-  "estado": "borrador",
+  "estado": "publicado",
   "titulo": "Dónde dormir",
-  "resumen": "Pendiente: enlazar el registro oficial de alojamientos que mantenga el organismo responsable.",
-  "icono": "ubicacion",
+  "resumen": "Hoteles, hostels y departamentos habilitados en la ciudad, según el registro oficial del Ente Tucumán Turismo.",
+  "icono": "cama",
   "orden": 5,
   "secciones": [
     {
-      "titulo": "Alojamiento",
-      "texto": "Pendiente de definir con la Dirección de Turismo cuál es la fuente oficial de alojamientos habilitados.",
+      "titulo": "Alojamientos habilitados",
+      "texto": "Están en la sección Alojamientos: hoteles por estrellas, hostels y departamentos, con dirección, teléfono y cómo llegar.",
       "traducciones": {
         "en": {
-          "titulo": "Accommodation",
-          "texto": "Pending: agree with the Tourism Office on the official source of licensed accommodation."
+          "titulo": "Licensed accommodation",
+          "texto": "See the Accommodation section: hotels by stars, hostels and apartments, with address, phone and directions."
         },
         "pt": {
-          "titulo": "Hospedagem",
-          "texto": "Pendente definir com a Secretaria de Turismo qual é a fonte oficial de hospedagens habilitadas."
+          "titulo": "Hospedagens habilitadas",
+          "texto": "Veja a seção Hospedagem: hotéis por estrelas, hostels e apartamentos, com endereço, telefone e como chegar."
         }
       }
     }
@@ -34,11 +34,11 @@
   "traducciones": {
     "en": {
       "titulo": "Where to stay",
-      "resumen": "Pending: link to the official accommodation registry kept by the responsible agency."
+      "resumen": "Licensed hotels, hostels and apartments in the city, from the official registry of Ente Tucumán Turismo."
     },
     "pt": {
       "titulo": "Onde ficar",
-      "resumen": "Pendente: vincular o cadastro oficial de hospedagens mantido pelo órgão responsável."
+      "resumen": "Hotéis, hostels e apartamentos habilitados na cidade, segundo o registro oficial do Ente Tucumán Turismo."
     }
   }
 }

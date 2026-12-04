@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useId } from "react";
 
 import { Icono } from "@/components/Iconos";
 import { MensajeAccion } from "@/components/admin/Piezas";
@@ -57,7 +57,7 @@ export function FormularioNuevaCuenta({ accion }: { accion: Accion }) {
         <div className="adm-campo">
           <label className="adm-campo__etiqueta" htmlFor="cuenta-clave">Contraseña inicial</label>
           <input id="cuenta-clave" name="clave" type="password" className="adm-input" autoComplete="new-password" aria-invalid={!!e.clave} />
-          <span className="adm-campo__ayuda">Mínimo 6 caracteres. Pasala por un canal seguro; se cambia con «npm run cuentas -- clave».</span>
+          <span className="adm-campo__ayuda">Mínimo 6 caracteres. Pasala por un canal seguro; después se puede cambiar desde esta misma página.</span>
           {e.clave && <span className="adm-campo__error">{e.clave}</span>}
         </div>
         <CamposPermisos error={e.modulos} />
@@ -84,6 +84,45 @@ export function FormularioPermisos({ accion, uid, rol, modulos, activo }: { acci
       <MensajeAccion estado={r} />
       <button type="submit" className="adm-boton adm-boton--secundario" disabled={enviando}>
         <Icono nombre="check" tamano={18} /> {enviando ? "Guardando…" : "Guardar permisos"}
+      </button>
+    </form>
+  );
+}
+
+/**
+ * Contraseña nueva. Con `propia`, la de quien está usando el panel: pide la actual. Sin `propia`, la de otra cuenta
+ * (solo superadministradores): no la pide. Mínimo 6 caracteres, repetida para evitar errores de tipeo.
+ */
+export function FormularioClave({ accion, uid, propia = false }: { accion: Accion; uid?: string; propia?: boolean }) {
+  const [r, enviar, enviando] = useActionState(conRespaldo(accion), estadoInicial);
+  const e = r.errores ?? {};
+  const id = useId();
+  return (
+    <form action={enviar} className="adm-lista" noValidate>
+      {uid && <input type="hidden" name="uid" value={uid} />}
+      <div className="adm-campos">
+        {propia && (
+          <div className="adm-campo">
+            <label className="adm-campo__etiqueta" htmlFor={`${id}-actual`}>Contraseña actual</label>
+            <input id={`${id}-actual`} name="actual" type="password" className="adm-input" autoComplete="current-password" aria-invalid={!!e.actual} />
+            {e.actual && <span className="adm-campo__error">{e.actual}</span>}
+          </div>
+        )}
+        <div className="adm-campo">
+          <label className="adm-campo__etiqueta" htmlFor={`${id}-clave`}>Contraseña nueva</label>
+          <input id={`${id}-clave`} name="clave" type="password" className="adm-input" autoComplete="new-password" aria-invalid={!!e.clave} />
+          <span className="adm-campo__ayuda">Mínimo 6 caracteres.</span>
+          {e.clave && <span className="adm-campo__error">{e.clave}</span>}
+        </div>
+        <div className="adm-campo">
+          <label className="adm-campo__etiqueta" htmlFor={`${id}-repetida`}>Repetila</label>
+          <input id={`${id}-repetida`} name="repetida" type="password" className="adm-input" autoComplete="new-password" aria-invalid={!!e.repetida} />
+          {e.repetida && <span className="adm-campo__error">{e.repetida}</span>}
+        </div>
+      </div>
+      <MensajeAccion estado={r} />
+      <button type="submit" className="adm-boton adm-boton--secundario" disabled={enviando}>
+        <Icono nombre="check" tamano={18} /> {enviando ? "Guardando…" : "Cambiar contraseña"}
       </button>
     </form>
   );

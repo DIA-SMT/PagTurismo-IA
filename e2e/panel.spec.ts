@@ -37,6 +37,52 @@ test.describe("Panel unificado", () => {
     await expect(page.getByText(/Cuenta creada: nueva-e2e@ejemplo.test/)).toBeVisible();
   });
 
+  test("el superadmin cambia la contraseña de una cuenta y la persona cambia la suya en «Mi cuenta»", async ({ page }) => {
+    const entrar = async (clave: string) => {
+      await page.context().clearCookies();
+      await page.goto("/admin/ingresar");
+      await page.getByLabel("Correo").fill("nueva-e2e@ejemplo.test");
+      await page.getByLabel("Contraseña").fill(clave);
+      await page.getByLabel("Contraseña").press("Enter");
+    };
+
+    await ingresar(page, CUENTAS.superadmin);
+    await page.goto("/admin/usuarios");
+    const cuenta = page.locator(".adm-tarjeta", { hasText: "nueva-e2e@ejemplo.test" });
+    await cuenta.locator("summary", { hasText: "Cambiar contraseña" }).click();
+    // Tiene que coincidir con la repetida.
+    await cuenta.getByLabel("Contraseña nueva").fill("otra-clave-e2e");
+    await cuenta.getByLabel("Repetila").fill("otra-clave-xx");
+    await cuenta.getByRole("button", { name: "Cambiar contraseña" }).click();
+    await expect(cuenta.getByText("Revisá los campos marcados.")).toBeVisible();
+    await cuenta.getByLabel("Contraseña nueva").fill("otra-clave-e2e");
+    await cuenta.getByLabel("Repetila").fill("otra-clave-e2e");
+    await cuenta.getByRole("button", { name: "Cambiar contraseña" }).click();
+    await expect(cuenta.getByText(/Contraseña cambiada/)).toBeVisible();
+
+    // La vieja ya no entra; la nueva sí.
+    await entrar("clave-larga-e2e-123");
+    await expect(page.getByText("El correo o la contraseña no son correctos.")).toBeVisible();
+    await entrar("otra-clave-e2e");
+    await expect(page).toHaveURL(/\/admin$/);
+
+    // «Mi cuenta»: pide la actual.
+    await page.getByRole("link", { name: "Mi cuenta" }).click();
+    await expect(page.getByRole("heading", { name: "Mi cuenta" })).toBeVisible();
+    await page.getByLabel("Contraseña actual").fill("no-es-la-actual");
+    await page.getByLabel("Contraseña nueva").fill("mi-clave-propia");
+    await page.getByLabel("Repetila").fill("mi-clave-propia");
+    await page.getByRole("button", { name: "Cambiar contraseña" }).click();
+    await expect(page.getByText("La contraseña actual no es correcta.")).toBeVisible();
+    await page.getByLabel("Contraseña actual").fill("otra-clave-e2e");
+    await page.getByLabel("Contraseña nueva").fill("mi-clave-propia");
+    await page.getByLabel("Repetila").fill("mi-clave-propia");
+    await page.getByRole("button", { name: "Cambiar contraseña" }).click();
+    await expect(page.getByText(/tu contraseña cambió/)).toBeVisible();
+    await entrar("mi-clave-propia");
+    await expect(page).toHaveURL(/\/admin$/);
+  });
+
   test("el editor no publica, no borra y no entra a cuentas (ni por URL)", async ({ page }) => {
     await ingresar(page, CUENTAS.editor);
     await page.goto("/admin/usuarios");
@@ -61,7 +107,11 @@ test.describe("Panel unificado", () => {
 
     // Vuelve a borrador: las demás pruebas cuentan con que no se vea.
     await page.goto("/admin/eventos/borrador-e2e");
-    await page.locator("aside select").selectOption("borrador");
+    // Si se elige antes de que el formulario termine de cargar, React vuelve al valor guardado: se reintenta.
+    await expect(async () => {
+      await page.locator("aside select").selectOption("borrador");
+      await expect(page.getByRole("button", { name: "Guardar", exact: true })).toBeVisible({ timeout: 2000 });
+    }).toPass();
     await page.getByRole("button", { name: "Guardar", exact: true }).click();
     await expect(page.getByText("Guardado como borrador.")).toBeVisible();
     await page.context().clearCookies();
