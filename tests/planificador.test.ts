@@ -194,7 +194,9 @@ describe("Planificador: la respuesta de la IA", () => {
       llamadas++;
       const cuerpo = JSON.parse(String(init.body));
       assert.equal((init.headers as Record<string, string>).Authorization, "Bearer prueba");
-      assert.equal(cuerpo.model, "google/gemini-2.5-flash");
+      assert.equal(cuerpo.model, "anthropic/claude-haiku-5.5");
+      assert.equal(cuerpo.max_tokens, 12_000);
+      assert.deepEqual(cuerpo.reasoning, { effort: "low" });
       return new Response(JSON.stringify({ choices: [{ message: { content: "{\"dias\":[]}" } }] }), { status: 200 });
     }) as unknown as typeof fetch;
     assert.equal(await pedirAlModelo("hola", { fetch: falso, env: {} }), null);
@@ -202,6 +204,33 @@ describe("Planificador: la respuesta de la IA", () => {
     assert.equal(await pedirAlModelo("hola", { fetch: falso, env: { OPENROUTER_API_KEY: "prueba" } }), "{\"dias\":[]}");
     const caido = (async () => new Response("error", { status: 502 })) as unknown as typeof fetch;
     assert.equal(await pedirAlModelo("hola", { fetch: caido, env: { OPENROUTER_API_KEY: "prueba" } }), null);
+  });
+
+  it("si el modelo configurado ya no existe (404), sigue con el de respaldo", async () => {
+    const pedidos: string[] = [];
+    const falso = (async (_url: string, init: RequestInit) => {
+      const { model } = JSON.parse(String(init.body));
+      pedidos.push(model);
+      if (model === "viejo/modelo") return new Response("No endpoints found", { status: 404 });
+      return Response.json({ choices: [{ message: { content: "{\"dias\":[]}" } }] });
+    }) as unknown as typeof fetch;
+    const r = await pedirAlModelo("hola", { fetch: falso, env: { OPENROUTER_API_KEY: "prueba", PLANIFICADOR_MODELO: "viejo/modelo" } });
+    assert.equal(r, "{\"dias\":[]}");
+    assert.deepEqual(pedidos, ["viejo/modelo", "anthropic/claude-haiku-5.5"]);
+  });
+
+  it("si el modelo se queda sin tokens y no contesta, prueba el siguiente; con la clave rechazada, corta", async () => {
+    const pedidos: string[] = [];
+    const sinTexto = (async (_url: string, init: RequestInit) => {
+      pedidos.push(JSON.parse(String(init.body)).model);
+      return Response.json({ choices: [{ message: { content: null }, finish_reason: "length" }] });
+    }) as unknown as typeof fetch;
+    assert.equal(await pedirAlModelo("hola", { fetch: sinTexto, env: { OPENROUTER_API_KEY: "prueba" } }), null);
+    assert.deepEqual(pedidos, ["anthropic/claude-haiku-5.5", "google/gemini-3.5-flash"]);
+    let llamadas = 0;
+    const rechazada = (async () => { llamadas++; return new Response("no", { status: 401 }); }) as unknown as typeof fetch;
+    assert.equal(await pedirAlModelo("hola", { fetch: rechazada, env: { OPENROUTER_API_KEY: "mala" } }), null);
+    assert.equal(llamadas, 1);
   });
 });
 
