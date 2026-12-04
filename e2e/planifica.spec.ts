@@ -7,6 +7,17 @@ import { expect, test } from "@playwright/test";
 import { sinDesbordeHorizontal } from "./ayudas";
 
 test.describe("Planificá tu visita", () => {
+  test("«Dónde dormir» lleva a Alojamientos (y la dirección vieja también)", async ({ page }) => {
+    await page.goto("/planifica");
+    await page.getByRole("link", { name: /Dónde dormir/ }).first().click();
+    await expect(page).toHaveURL(/\/alojamientos$/);
+    await page.goto("/planifica/donde-dormir");
+    await expect(page).toHaveURL(/\/alojamientos$/);
+    await page.goto("/en/planifica/donde-dormir");
+    await expect(page).toHaveURL(/\/en\/[a-z-]+$/);
+    expect(new URL(page.url()).pathname).not.toContain("planifica");
+  });
+
   test("arma una visita día por día a partir de las respuestas @celular", async ({ page }) => {
     await page.goto("/planifica");
     await page.evaluate(() => { try { localStorage.clear(); } catch { /* sin almacenamiento */ } });

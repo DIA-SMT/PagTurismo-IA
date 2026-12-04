@@ -23,8 +23,15 @@ Los módulos son Turismo (lugares, experiencias, recorridos, Planificá, destaca
 Para dar o cambiar permisos: un superadministrador entra a Usuarios y permisos, elige la cuenta y marca rol y módulos. Para crear una cuenta, el mismo lugar: correo, nombre, contraseña inicial, rol y módulos.`,
   },
   {
+    titulo: "Contraseñas",
+    ruta: "/admin/cuenta",
+    texto: `Cada persona cambia su propia contraseña en «Mi cuenta» (botón junto a «Salir», arriba a la derecha): escribe la actual y dos veces la nueva. Mínimo 6 caracteres.
+Si alguien la olvidó, un superadministrador entra a Usuarios y permisos, busca la cuenta y usa «Cambiar contraseña» (no hace falta la anterior). La nueva se le pasa a la persona por un canal seguro, y conviene que después la cambie en «Mi cuenta».
+Cada cambio de contraseña queda en la Auditoría (sin la contraseña).`,
+  },
+  {
     titulo: "Borradores y publicación",
-    texto: `Toda ficha tiene un estado: Borrador (no se ve en el sitio) o Publicado. Solo un administrador del módulo (o el superadministrador) puede publicar, despublicar o borrar; un editor guarda borradores.
+    texto: `Toda ficha tiene un estado: Borrador (no se ve en el sitio) o Publicado. Una ficha nueva arranca en «Publicado» para quien puede publicar: al guardar ya se ve en el sitio (si todavía no está lista, se elige «Borrador» en el costado). Solo un administrador del módulo (o el superadministrador) puede publicar, despublicar o borrar; un editor guarda borradores.
 Los datos que no estén confirmados se cargan igual pero el sitio los muestra como «a confirmar» (por ejemplo, horarios). En «Fuentes y validación» se anota de dónde salió cada dato y quién lo validó.
 Si una ficha deja de estar vigente, conviene despublicarla en vez de borrarla. Todo cambio queda en la Auditoría con la persona y la fecha.`,
   },

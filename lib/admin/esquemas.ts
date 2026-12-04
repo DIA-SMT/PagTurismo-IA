@@ -7,6 +7,8 @@
  * Sin dependencias del servidor: lo usan el navegador y las pruebas.
  */
 
+import { rutas } from "../rutas.ts";
+
 type Base = { nombre: string; etiqueta: string; ayuda?: string; requerido?: boolean; ancho?: "medio" };
 
 /** Texto que se puede cargar también en inglés y portugués (lib/i18n/contenido.ts). */
@@ -107,7 +109,7 @@ const fuentesYValidacion: Seccion = {
   ],
 };
 
-const ICONOS_GUIA = ["avion", "bus-linea", "info", "accesibilidad", "ubicacion", "mapa", "calendario", "caminata", "reloj", "ticket"];
+const ICONOS_GUIA = ["avion", "bus-linea", "info", "accesibilidad", "ubicacion", "mapa", "calendario", "caminata", "reloj", "ticket", "cama"];
 
 /* ---- Colecciones ---- */
 
@@ -322,7 +324,7 @@ export const ESQUEMAS: Esquema[] = [
   {
     id: "planifica", titulo: "Planificá tu visita", singular: "guía", nuevo: "Nueva guía", icono: "info",
     descripcion: "Guías prácticas: cómo llegar, cómo moverse, accesibilidad.",
-    rutaPublica: (s) => `/planifica/${s}`,
+    rutaPublica: (s) => rutas.guia(s),
     secciones: [
       { titulo: "Lo principal", campos: [
         titulo, resumen,

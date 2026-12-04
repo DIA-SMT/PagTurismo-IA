@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import { Icono } from "@/components/Iconos";
 import { Vinculo as Link } from "@/components/i18n/Idioma";
 import { AvisoBorrador, AvisoSinTraducir, EncabezadoPagina, Enlace, Fuentes, Parrafos } from "@/components/Ui";
 import { contenido, porSlug } from "@/lib/datos";
-import { alternativas, textosActuales } from "@/lib/i18n/servidor";
-import { esExterno, rutas } from "@/lib/rutas";
+import { alternativas, textosActuales, rutaLocal } from "@/lib/i18n/servidor";
+import { esExterno, GUIA_ALOJAMIENTOS, rutas } from "@/lib/rutas";
 
 export async function generateMetadata({ params }: PageProps<"/[idioma]/planifica/[slug]">): Promise<Metadata> {
   const c = await contenido();
@@ -24,6 +24,8 @@ export default async function PaginaGuia({ params }: PageProps<"/[idioma]/planif
   const { slug } = await params;
   const [c, t] = await Promise.all([contenido(), textosActuales()]);
   const tg = t.recorridos.guia;
+  // La guía vieja «Dónde dormir» ahora es la sección Alojamientos.
+  if (slug === GUIA_ALOJAMIENTOS) redirect(await rutaLocal("/alojamientos"));
   const g = porSlug(c.guias, slug);
   if (!g) notFound();
   const otras = c.guias.filter((o) => o.slug !== g.slug);

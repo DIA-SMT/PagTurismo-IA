@@ -551,3 +551,7 @@ a.adm-dato:hover { border-color: var(--c-azul-300); box-shadow: var(--a-sombra-a
 .adm-error__icono { display: grid; place-items: center; width: 3.25rem; height: 3.25rem; border-radius: 1rem; background: var(--c-estado-medio-fondo); color: var(--c-estado-medio-texto); }
 .adm-error__acciones { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.5rem; }
 .adm-error--suelto { min-height: 60vh; align-content: center; }
+
+/* Acciones de cada cuenta en «Usuarios y permisos» */
+.adm-cuenta__acciones { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: flex-start; }
+.adm-cuenta__acciones details[open] { flex-basis: 100%; }
