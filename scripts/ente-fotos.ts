@@ -25,7 +25,8 @@ for (const f of archivo.fichas) usos.set(f.pagina, (usos.get(f.pagina) ?? 0) + 1
 const candidatas = archivo.fichas.filter((f) => f.coleccion === "lugares" && !f.datos.imagen && usos.get(f.pagina) === 1);
 
 type Articulo = { principal?: string; galeria: string[] };
-const absoluta = (img: string) => (img.startsWith("http") ? img : `${SITIO}/public/img/${img}`);
+// Como el resto del relevamiento: ruta relativa al sitio del Ente (/public/img/…); el importador la completa.
+const absoluta = (img: string) => encodeURI(decodeURI(img.startsWith(SITIO) ? img.slice(SITIO.length) : img.startsWith("http") ? img : `/public/img/${img}`));
 
 async function leer(pagina: string): Promise<Articulo> {
   const r = await fetch(`${SITIO}${pagina}`, { headers: { "User-Agent": "Portal de Cultura SMT (fotos del Ente)" } });
@@ -57,7 +58,7 @@ for (const f of candidatas) {
   const propia = a.principal && (veces.get(a.principal) ?? 0) === 1 ? a.principal : undefined;
   const fotos = [...new Set([propia ?? a.galeria[0], ...a.galeria].filter((x): x is string => !!x))];
   if (!fotos.length) { console.log(`  sin fotos: ${f.slug}`); continue; }
-  const titulo = String(f.datos.titulo ?? f.slug);
+  const titulo = String(f.datos.titulo ?? (f as Ficha & { paginaTitulo?: string }).paginaTitulo ?? f.slug);
   f.datos.imagen = { src: fotos[0], alt: titulo, credito: CREDITO };
   if (fotos.length > 1) f.datos.galeria = fotos.slice(1, 9).map((src) => ({ foto: { src, alt: titulo, credito: CREDITO } }));
   sumadas++;

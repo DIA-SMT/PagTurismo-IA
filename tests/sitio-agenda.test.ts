@@ -172,11 +172,13 @@ describe("Ente Tucumán Turismo → fichas (datos/turismo/ente-tucuman-turismo.j
     }
   });
 
-  it("no repite fichas y las que completan no traen título, resumen ni fotos", () => {
+  it("no repite fichas y las que completan no traen título ni resumen (fotos sí: solo llenan las que faltan)", () => {
     const ids = ente.fichas.map((f) => `${f.coleccion}/${f.slug}`);
     assert.equal(new Set(ids).size, ids.length);
     for (const f of ente.fichas.filter((x) => !("titulo" in x.datos))) {
-      for (const campo of ["resumen", "imagen", "galeria"]) assert.ok(!(campo in f.datos), `${f.slug}: ${campo}`);
+      for (const campo of ["resumen"]) assert.ok(!(campo in f.datos), `${f.slug}: ${campo}`);
+      const foto = f.datos.imagen as { credito?: string } | undefined;
+      if (foto) assert.equal(foto.credito, "Ente Tucumán Turismo", `${f.slug}: crédito`);
     }
   });
 
