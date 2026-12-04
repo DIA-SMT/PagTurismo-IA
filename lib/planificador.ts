@@ -254,7 +254,7 @@ export function armarCatalogo(f: FuentesCatalogo, pedido: PedidoPlan): ItemCatal
     .slice(0, MAX_SALIDAS);
   agregar("b", salidas.map((s) => ({
     tipo: "bus" as const, titulo: `${BUS[pedido.idioma]}: ${(s.circuito && f.circuitos.get(s.circuito)) || s.titulo}`, url: "/bus-turistico", temas: ["bus", "historia-y-patrimonio"], gratis: true,
-    dia: s.fecha, hora: s.hora.slice(0, 5), circuito: s.circuito ?? undefined,
+    dia: s.fecha, hora: s.hora.slice(0, 5), circuito: s.circuito ?? undefined, zona: s.punto ? limpio(s.punto, 60) : undefined,
     texto: unir([`${s.cupo - s.reservadas} lugares libres`, s.punto && `sale de ${limpio(s.punto, 80)}`, "gratuito con reserva previa en /bus-turistico"]),
   })));
   return items;
@@ -418,6 +418,23 @@ const CERCA: Record<Idioma, string> = {
   pt: "Boa opção de almoço perto de {zona}.",
 };
 
+/** El detalle de una salida del bus, en el idioma de la visita (el texto del catálogo es para el modelo). */
+const BUS_DETALLE: Record<Idioma, { conPunto: string; sinPunto: string }> = {
+  es: { conPunto: "Paseo guiado y gratuito por la ciudad. Sale de {punto}: reservá tu lugar antes en la página del Bus Turístico.", sinPunto: "Paseo guiado y gratuito por la ciudad: reservá tu lugar antes en la página del Bus Turístico." },
+  en: { conPunto: "A free guided ride around the city, leaving from {punto}. Book your seat beforehand on the Tourist Bus page.", sinPunto: "A free guided ride around the city. Book your seat beforehand on the Tourist Bus page." },
+  pt: { conPunto: "Passeio guiado e gratuito pela cidade, com saída de {punto}. Reserve seu lugar antes na página do Ônibus Turístico.", sinPunto: "Passeio guiado e gratuito pela cidade. Reserve seu lugar antes na página do Ônibus Turístico." },
+};
+export const detalleDelBus = (x: Pick<ItemCatalogo, "zona">, idioma: Idioma) =>
+  x.zona ? BUS_DETALLE[idioma].conPunto.replace("{punto}", x.zona) : BUS_DETALLE[idioma].sinPunto;
+
+/** Un café, una heladería o una panadería: sirven para una pausa, no para el almuerzo. */
+const esParaUnaPausa = (x: ItemCatalogo) => /(^|[^a-z])(caf[eé]s?|cafeter[ií]as?|helader[ií]as?|panader[ií]as?)($|[^a-z])/i.test(`${x.titulo} ${resumenDe(x)}`);
+const mismaZona = (a?: string, b?: string) => {
+  if (!a || !b) return false;
+  const [x, y] = [sinTildes(a).trim(), sinTildes(b).trim()];
+  return x === y || x.includes(y) || y.includes(x);
+};
+
 const POR_DIA: Record<Ritmo, Momento[]> = {
   tranquilo: ["manana", "tarde"],
   normal: ["manana", "mediodia", "tarde"],
@@ -426,7 +443,8 @@ const POR_DIA: Record<Ritmo, Momento[]> = {
 
 /**
  * Itinerario sin IA: cada día, primero los eventos y salidas que caen ese día; después lo que más
- * coincide con los intereses (lo imperdible primero si es la primera vez) y, al mediodía, un sabor.
+ * coincide con los intereses (lo imperdible primero si es la primera vez) y, al mediodía, dónde comer.
+ * Un solo paseo en el Bus Turístico por día (una salida, un evento del bus o el city tour: son lo mismo).
  */
 export function planSinIA(pedido: PedidoPlan, catalogo: ItemCatalogo[]): Omit<Plan, "titulo" | "resumen" | "consejos"> {
   const intereses = new Set(pedido.intereses);
@@ -439,6 +457,8 @@ export function planSinIA(pedido: PedidoPlan, catalogo: ItemCatalogo[]): Omit<Pl
   const sabores = catalogo.filter((x) => x.tipo === "sabor");
   const escapada = pedido.dias >= 3 ? catalogo.find((x) => x.tipo === "escapada") : undefined;
   const conFecha = catalogo.filter((x) => x.dia).sort((a, b) => puntaje(b) - puntaje(a));
+  // Lugares para almorzar: primero los de comida regional; los cafés quedan al final.
+  const paraComer = catalogo.filter((y) => y.comida && !y.dia && y.tipo === "lugar" && !esDelBus(y));
   const usados = new Set<string>();
   const dias: DiaPlan[] = [];
 
@@ -447,12 +467,15 @@ export function planSinIA(pedido: PedidoPlan, catalogo: ItemCatalogo[]): Omit<Pl
     const actividades: ActividadPlan[] = [];
     const ocupados = new Set<Momento>();
     const zonas = new Map<Momento, string>();
+    let busDelDia = false;
     const poner = (x: ItemCatalogo, momento: Momento, detalle: string) => {
       usados.add(x.id);
       ocupados.add(momento);
       if (x.zona) zonas.set(momento, x.zona);
+      if (esDelBus(x)) busDelDia = true;
       actividades.push({ momento, titulo: x.titulo, detalle, url: x.url, tipo: x.tipo, hora: x.hora });
     };
+    const otroBus = (x: ItemCatalogo) => busDelDia && esDelBus(x);
     // Una escapada el tercer día ocupa la jornada.
     if (escapada && i === 2 && !usados.has(escapada.id)) {
       poner(escapada, "manana", resumenDe(escapada));
@@ -464,29 +487,30 @@ export function planSinIA(pedido: PedidoPlan, catalogo: ItemCatalogo[]): Omit<Pl
     // (dos a ritmo intenso) que coincida con los intereses: el resto del día, lugares y recorridos.
     const delDia = conFecha.filter((y) => y.dia === fecha);
     const bus = pedido.primeraVez !== false || intereses.has("bus") ? delDia.find((x) => x.tipo === "bus" && !usados.has(x.circuito ?? x.id)) : undefined;
-    if (bus) { poner(bus, momentoDeHora(bus.hora), bus.texto); usados.add(bus.circuito ?? bus.id); }
+    if (bus) { poner(bus, momentoDeHora(bus.hora), detalleDelBus(bus, pedido.idioma)); usados.add(bus.circuito ?? bus.id); }
     let eventosDelDia = 0;
     for (const x of delDia.filter((y) => y.tipo === "evento")) {
       const m = momentoDeHora(x.hora);
       const quiere = intereses.has("agenda") || x.temas.some((t) => t !== "agenda" && intereses.has(t));
-      if (!quiere || ocupados.has(m) || usados.has(x.id) || eventosDelDia >= (pedido.ritmo === "intenso" ? 2 : 1)) continue;
+      if (!quiere || ocupados.has(m) || usados.has(x.id) || otroBus(x) || eventosDelDia >= (pedido.ritmo === "intenso" ? 2 : 1)) continue;
       poner(x, m, resumenDe(x));
       eventosDelDia++;
     }
     for (const m of huecos) {
       if (ocupados.has(m)) continue;
       if (m === "mediodia") {
-        // Para comer: una feria gastronómica de ese día o un lugar para comer del portal; si no, un sabor
-        // típico con la zona de la mañana («cerca de Plaza Independencia»).
-        const lugar = delDia.find((y) => y.comida && !usados.has(y.id) && momentoDeHora(y.hora) !== "noche")
-          ?? catalogo.find((y) => y.comida && !y.dia && !usados.has(y.id) && y.tipo !== "experiencia");
+        // Para comer: una feria gastronómica de ese día al mediodía, o un lugar para comer del portal (mejor
+        // si está en la zona de la mañana y es de comida regional); si no, un sabor típico «cerca de…».
+        const zona = zonas.get("manana");
+        const feria = delDia.find((y) => y.comida && !esDelBus(y) && !usados.has(y.id) && (!y.hora || momentoDeHora(y.hora) === "mediodia"));
+        const puntosComida = (y: ItemCatalogo) => (mismaZona(y.zona, zona) ? 3 : 0) + (y.temas.includes("sabores-tucumanos") ? 2 : 0) - (esParaUnaPausa(y) ? 3 : 0);
+        const lugar = feria ?? paraComer.filter((y) => !usados.has(y.id)).sort((a, b) => puntosComida(b) - puntosComida(a))[0];
         if (lugar) { poner(lugar, m, resumenDe(lugar)); continue; }
         const s = sabores.find((y) => !usados.has(y.id));
-        const zona = zonas.get("manana");
         if (s) poner(s, m, zona ? `${resumenDe(s)} ${CERCA[pedido.idioma].replace("{zona}", zona)}` : resumenDe(s));
         continue;
       }
-      const x = libres.find((y) => !usados.has(y.id) && !y.comida && !(y.cierraLunes && diaDeLaSemana(fecha) === 1));
+      const x = libres.find((y) => !usados.has(y.id) && !y.comida && !otroBus(y) && !(y.cierraLunes && diaDeLaSemana(fecha) === 1));
       if (x) poner(x, m, resumenDe(x));
     }
     actividades.sort((a, b) => MOMENTOS.indexOf(a.momento) - MOMENTOS.indexOf(b.momento));
