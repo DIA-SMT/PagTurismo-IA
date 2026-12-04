@@ -3,6 +3,8 @@
 // falla, se devuelve null y el circuito queda sin inglés: la página pública
 // muestra el español como fallback y el admin puede retraducir después.
 
+import { MODELO_IA } from '@/lib/ia'
+
 export interface CircuitTranslationInput {
   name: string
   schedule: string | null
@@ -22,7 +24,7 @@ export interface CircuitTranslationOutput {
 }
 
 const openRouterUrl = 'https://openrouter.ai/api/v1/chat/completions'
-const defaultModel = 'google/gemini-2.5-flash'
+const defaultModel = MODELO_IA
 
 export function isAiTranslationConfigured() {
   return Boolean(process.env.OPENROUTER_API_KEY)
@@ -66,6 +68,7 @@ export async function translateTouristCircuitContent(
       body: JSON.stringify({
         model: process.env.OPENROUTER_TRANSLATE_MODEL || defaultModel,
         temperature: 0.2,
+        reasoning: { effort: 'low' },
         messages: [{ role: 'user', content: prompt }],
       }),
       signal: controller.signal,

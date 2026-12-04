@@ -13,9 +13,10 @@
 //  - La respuesta se valida estructuralmente antes de usarse.
 
 import type { BicitourQuestionOption, BicitourStop } from '@/lib/buses/bicitour'
+import { MODELO_IA } from '@/lib/ia'
 
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions'
-const DEFAULT_MODEL = 'google/gemini-2.5-flash'
+const DEFAULT_MODEL = MODELO_IA
 const MAX_CONTENT_CHARS = 4000
 export const MAX_AI_PROPOSALS = 5
 
@@ -84,6 +85,7 @@ async function callModel(prompt: string, maxTokens = 3000): Promise<string | nul
       body: JSON.stringify({
         model: process.env.OPENROUTER_TRANSLATE_MODEL || DEFAULT_MODEL,
         temperature: 0.4,
+        reasoning: { effort: 'low' },
         max_tokens: maxTokens,
         messages: [{ role: 'user', content: prompt }],
       }),

@@ -18,6 +18,7 @@ import type { OcurrenciaAgenda } from "./cultura/agenda";
 import { esTaller } from "./cultura/talleres.ts";
 import { diaLocal, soloDia } from "./fechas.ts";
 import type { Idioma } from "./i18n/config";
+import { modelosAProbar, pedirOpenRouter } from "./ia.ts";
 import { rutas } from "./rutas.ts";
 import type { Costo, Escapada, Experiencia, Lugar, Plato, Recorrido } from "./tipos";
 
@@ -329,44 +330,21 @@ export function armarPrompt(pedido: PedidoPlan, catalogo: ItemCatalogo[], nombre
   ].join("\n");
 }
 
-const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
-const MODELO_POR_DEFECTO = "google/gemini-2.5-flash";
-
 export function iaDisponible(env: Record<string, string | undefined> = process.env): boolean {
   return Boolean(env.OPENROUTER_API_KEY);
 }
 
-/** Llama al modelo y devuelve el texto de la respuesta, o null si no respondió bien. */
+/**
+ * Llama al modelo y devuelve el texto de la respuesta, o null si no respondió bien. Prueba los modelos en orden
+ * (lib/ia.ts): si el configurado deja de existir, sigue con el de respaldo en vez de quedarse sin IA.
+ */
 export async function pedirAlModelo(prompt: string, opciones: { fetch?: typeof fetch; env?: Record<string, string | undefined>; esperaMs?: number } = {}): Promise<string | null> {
   const env = opciones.env ?? process.env;
-  if (!env.OPENROUTER_API_KEY) return null;
-  const control = new AbortController();
-  const reloj = setTimeout(() => control.abort(), opciones.esperaMs ?? 45_000);
-  try {
-    const r = await (opciones.fetch ?? fetch)(OPENROUTER_URL, {
-      method: "POST",
-      signal: control.signal,
-      headers: { Authorization: `Bearer ${env.OPENROUTER_API_KEY}`, "Content-Type": "application/json", "X-Title": "Turismo SMT - Planificador" },
-      body: JSON.stringify({
-        model: env.PLANIFICADOR_MODELO || env.OPENROUTER_TRANSLATE_MODEL || MODELO_POR_DEFECTO,
-        messages: [{ role: "user", content: prompt }],
-        temperature: 0.5,
-        max_tokens: 4000,
-        response_format: { type: "json_object" },
-      }),
-    });
-    if (!r.ok) {
-      console.error(`Planificador: el modelo respondió ${r.status}.`);
-      return null;
-    }
-    const datos = (await r.json()) as { choices?: { message?: { content?: string } }[] };
-    return datos.choices?.[0]?.message?.content ?? null;
-  } catch (e) {
-    console.error("Planificador: el modelo no respondió.", e instanceof Error ? e.message : e);
-    return null;
-  } finally {
-    clearTimeout(reloj);
-  }
+  return pedirOpenRouter(
+    // Una visita de 7 días ocupa unos 6.000 tokens; con 4.000 los modelos que razonan se quedaban sin respuesta.
+    { messages: [{ role: "user", content: prompt }], temperature: 0.5, max_tokens: 12_000, response_format: { type: "json_object" } },
+    { modelos: modelosAProbar(env.PLANIFICADOR_MODELO, env.OPENROUTER_TRANSLATE_MODEL), titulo: "Turismo SMT - Planificador", fetch: opciones.fetch, env, esperaMs: opciones.esperaMs },
+  );
 }
 
 /**
