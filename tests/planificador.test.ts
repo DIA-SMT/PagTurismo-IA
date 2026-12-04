@@ -264,3 +264,56 @@ describe("Planificador: sin IA", () => {
     assert.ok(plan.dias.every((d) => d.actividades.length <= 3));
   });
 });
+
+describe("Planificador: sin IA, lo que se vio en producción", () => {
+  const lugar = (slug: string, titulo: string, clase: string, resumen: string, categorias: string[], zona?: string) =>
+    ({ ...comun, slug, titulo, resumen, categorias, clase, costo, zona });
+
+  it("un solo paseo en el Bus Turístico por día (salida, evento del bus o city tour)", () => {
+    const f: FuentesCatalogo = {
+      ...fuentes,
+      experiencias: [{ ...comun, slug: "city-tour", titulo: "City Tour en Bus Turístico", resumen: "Recorrido guiado.", categorias: ["historia-y-patrimonio"], modalidad: "bus", guiada: true, lugares: [], costo, accion: {} as never, salidas: [] }] as never,
+      agenda: [
+        ocurrencia({ evento: "bus-nocturno", titulo: "Bus Turístico Nocturno: Las Luces de mi Ciudad", inicio: "2026-11-25T20:00", rubros: ["turismo"] }),
+        ocurrencia({ evento: "bus-historico", titulo: "Bus Turístico – Circuito Histórico Cultural", inicio: "2026-11-25T10:00", rubros: ["turismo"] }),
+      ],
+    };
+    const pedido = pedidoBase({ ritmo: "intenso" });
+    const plan = planSinIA(pedido, armarCatalogo(f, pedido));
+    for (const d of plan.dias) {
+      const buses = d.actividades.filter((a) => /bus tur[ií]stico/i.test(a.titulo));
+      assert.ok(buses.length <= 1, `${d.fecha}: ${buses.map((a) => a.titulo).join(" + ")}`);
+    }
+  });
+
+  it("un evento de la mañana no ocupa el almuerzo, aunque sea de comida", () => {
+    const f: FuentesCatalogo = { ...fuentes, agenda: [ocurrencia({ evento: "feria-temprano", titulo: "Feria matinal", inicio: "2026-11-24T10:00", rubros: ["ferias-gastronomicas"] })] };
+    const pedido = pedidoBase({ intereses: ["historia-y-patrimonio"] });
+    const almuerzo = planSinIA(pedido, armarCatalogo(f, pedido)).dias[0].actividades.find((a) => a.momento === "mediodia");
+    assert.notEqual(almuerzo?.titulo, "Feria matinal");
+  });
+
+  it("para almorzar prefiere comida regional en la zona de la mañana antes que un café", () => {
+    const f: FuentesCatalogo = {
+      ...fuentes,
+      lugares: [
+        ...fuentes.lugares,
+        lugar("beans", "Beans", "Cafetería", "Cafetería de la capital.", [], "Centro"),
+        lugar("parrilla-lejos", "Parrilla del Oeste", "Restaurante", "Parrilla.", [], "Barrio Norte"),
+        lugar("el-portal", "El Portal — Comidas regionales", "Restaurante", "Comidas regionales.", ["sabores-tucumanos"], "Centro"),
+      ] as never,
+      agenda: [],
+    };
+    const pedido = pedidoBase({ intereses: ["historia-y-patrimonio"] });
+    const [dia1, dia2] = planSinIA(pedido, armarCatalogo(f, pedido)).dias;
+    assert.equal(dia1.actividades.find((a) => a.momento === "mediodia")?.titulo, "El Portal — Comidas regionales");
+    assert.notEqual(dia2.actividades.find((a) => a.momento === "mediodia")?.titulo, "Beans", "el café queda para cuando no hay otra cosa");
+  });
+
+  it("el bus se explica en el idioma de la visita, sin el texto interno del catálogo", () => {
+    const pedido = pedidoBase({ idioma: "en" });
+    const bus = planSinIA(pedido, armarCatalogo(fuentes, pedido)).dias[1].actividades.find((a) => a.tipo === "bus")!;
+    assert.match(bus.detalle, /^A free guided ride around the city, leaving from Plaza Independencia\. Book your seat/);
+    assert.doesNotMatch(bus.detalle, /lugares libres|\/bus-turistico/);
+  });
+});
