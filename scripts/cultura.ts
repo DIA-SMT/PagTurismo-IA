@@ -437,10 +437,14 @@ async function importarPaginas(q: Q, transaccion: <T>(fn: (q: Q) => Promise<T>) 
   const prefijo = archivo.carpeta ?? "agenda";
   console.log(`Fichas de ${origen} (${path.relative(process.cwd(), ruta)}): ${archivo.fichas.length}.`);
   const existentes = (await q("select coleccion, slug, datos from public.contenidos")) as { coleccion: string; slug: string; datos: Json }[];
-  const informe = { creadas: [] as string[], completadas: [] as { ficha: string; campos: string[] }[], sinCambios: [] as string[], fotosConError: [] as string[] };
+  const informe = { creadas: [] as string[], completadas: [] as { ficha: string; campos: string[] }[], sinCambios: [] as string[], sinFicha: [] as string[], fotosConError: [] as string[] };
   const escrituras: { sql: string; params: unknown[] }[] = [];
   for (const f of archivo.fichas) {
     const id = `${f.coleccion}/${f.slug}`;
+    const ya = existentes.find((e) => e.coleccion === f.coleccion && e.slug === f.slug);
+    // Una ficha sin título solo viene a completar otra (fotos, contacto): si esa no está, no se crea una ficha
+    // a medias (pasó con tres lugares del Ente, que quedaron publicados mostrando el slug como título).
+    if (!ya && !String(f.datos.titulo ?? "").trim()) { informe.sinFicha.push(id); continue; }
     const conFuente: Json = {
       ...f.datos,
       fuentes: [{ titulo: `${origen} — ${f.paginaTitulo}`, url: new URL(f.pagina, sitio).href }],
@@ -457,7 +461,6 @@ async function importarPaginas(q: Q, transaccion: <T>(fn: (q: Q) => Promise<T>) 
     const nuevo = await fotosLocales(conUrl, `${prefijo}-${f.coleccion}-${f.slug}`, informe.fotosConError);
     if (!tieneGaleria) delete nuevo.galeria;
 
-    const ya = existentes.find((e) => e.coleccion === f.coleccion && e.slug === f.slug);
     if (!ya) {
       informe.creadas.push(id);
       escrituras.push({ sql: "insert into public.contenidos (coleccion, slug, estado, datos) values ($1, $2, 'borrador', $3::text::jsonb) on conflict do nothing", params: [f.coleccion, f.slug, JSON.stringify(nuevo)] });
@@ -471,6 +474,7 @@ async function importarPaginas(q: Q, transaccion: <T>(fn: (q: Q) => Promise<T>) 
   console.log(`${origen}: ${informe.creadas.length} fichas nuevas (en borrador), ${informe.completadas.length} completadas, ${informe.sinCambios.length} sin cambios.`);
   for (const c of informe.creadas) console.log(`  nueva: ${c}`);
   for (const c of informe.completadas) console.log(`  completa ${c.ficha}: ${c.campos.join(", ")}`);
+  for (const c of informe.sinFicha) console.log(`  sin ficha para completar (no se crea): ${c}`);
   if (!conFotos) console.log("  (sin --fotos: las fichas nuevas quedan sin foto)");
   if (escribir) await transaccion(async (tx) => { for (const w of escrituras) await tx(w.sql, w.params); });
   return informe;
