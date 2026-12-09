@@ -1,0 +1,65 @@
+{
+  "estado": "publicado",
+  "horario": {
+    "texto": "",
+    "confirmado": false
+  },
+  "contacto": {},
+  "duracion": "",
+  "porQueIr": "",
+  "descripcion": "",
+  "accesibilidad": "",
+  "imperdible": false,
+  "validacion": {
+    "fecha": "",
+    "responsable": "",
+    "proximaRevision": ""
+  },
+  "titulo": "Plaza Los Plátanos",
+  "clase": "plaza",
+  "direccion": "Vicente Gallo al 1400 y pasaje Acevedo",
+  "zona": "Barrio Los Plátanos",
+  "coordenadas": {
+    "lat": -26.842297,
+    "lng": -65.258841
+  },
+  "tipoEspacio": "aire-libre",
+  "categorias": [
+    "parques-y-aire-libre"
+  ],
+  "etiquetas": [
+    "gratis",
+    "en-familia"
+  ],
+  "costo": {
+    "modalidad": "gratis",
+    "detalle": "Espacio público de acceso libre.",
+    "traducciones": {
+      "en": {
+        "detalle": "Public space, free admission."
+      },
+      "pt": {
+        "detalle": "Espaço público de acesso livre."
+      }
+    }
+  },
+  "resumen": "Plaza del barrio Los Plátanos, en el oeste de la ciudad, donde se hacen actividades de «Muni en las Plazas» como talleres de folklore y el Ecocanje.",
+  "fuentes": [
+    {
+      "url": "https://www.openstreetmap.org/node/1117334997",
+      "titulo": "OpenStreetMap — Vicente Gallo y pasaje Acevedo"
+    }
+  ],
+  "traducciones": {
+    "en": {
+      "titulo": "Plaza Los Plátanos",
+      "clase": "square",
+      "resumen": "A neighbourhood square in barrio Los Plátanos, in the west of the city, with “Muni en las Plazas” activities such as folk dance workshops and Ecocanje recycling swaps."
+    },
+    "pt": {
+      "titulo": "Plaza Los Plátanos",
+      "clase": "praça",
+      "resumen": "Praça do bairro Los Plátanos, no oeste da cidade, com atividades do «Muni en las Plazas», como oficinas de folclore e o Ecocanje."
+    }
+  }
+}

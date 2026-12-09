@@ -1,0 +1,68 @@
+{
+  "estado": "publicado",
+  "horario": {
+    "texto": "",
+    "confirmado": false
+  },
+  "contacto": {},
+  "duracion": "",
+  "porQueIr": "",
+  "descripcion": "",
+  "accesibilidad": "",
+  "imperdible": false,
+  "validacion": {
+    "fecha": "",
+    "responsable": "",
+    "proximaRevision": ""
+  },
+  "titulo": "Casa de la Ciudad",
+  "clase": "espacio cultural",
+  "direccion": "Catamarca 920",
+  "zona": "Centro",
+  "coordenadas": {
+    "lat": -26.816545,
+    "lng": -65.209465
+  },
+  "tipoEspacio": "cultural",
+  "categorias": [
+    "cultura-y-espectaculos"
+  ],
+  "etiquetas": [
+    "bajo-techo"
+  ],
+  "costo": {
+    "modalidad": "consultar",
+    "detalle": "Depende de cada actividad.",
+    "traducciones": {
+      "en": {
+        "detalle": "Varies by activity."
+      },
+      "pt": {
+        "detalle": "Depende de cada atividade."
+      }
+    }
+  },
+  "resumen": "Espacio cultural de calle Catamarca al 900 donde se hacen talleres, milongas, funciones y jornadas de la agenda cultural de la ciudad. No es la Casa Museo de la Ciudad (Av. Salta 532).",
+  "fuentes": [
+    {
+      "url": "https://www.lagaceta.com.ar/nota/1129318/espectaculos/que-hacer-ciudad-este-fin-semana-xxl-eventos-memoria-ferias-cine-paseos.html",
+      "titulo": "La Gaceta (22/3/2026): Jornada por la Memoria en la Casa de la Ciudad, Catamarca 920"
+    },
+    {
+      "url": "https://agendaculturalsmt.com/www.agendaculturalsmt.com/events/bateria-para-murga-uruguaya/",
+      "titulo": "Agenda Cultural SMT (sitio anterior): Casa de la Ciudad, Catamarca 920"
+    }
+  ],
+  "traducciones": {
+    "en": {
+      "titulo": "Casa de la Ciudad",
+      "clase": "cultural space",
+      "resumen": "A cultural space on calle Catamarca (900 block) hosting workshops, milongas, shows and events from the city's cultural agenda. Not to be confused with the Casa Museo de la Ciudad (Av. Salta 532)."
+    },
+    "pt": {
+      "titulo": "Casa de la Ciudad",
+      "clase": "espaço cultural",
+      "resumen": "Espaço cultural na rua Catamarca (altura 900) com oficinas, milongas, espetáculos e jornadas da agenda cultural da cidade. Não é a Casa Museo de la Ciudad (Av. Salta 532)."
+    }
+  }
+}

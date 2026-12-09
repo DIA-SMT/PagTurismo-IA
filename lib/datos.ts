@@ -28,6 +28,7 @@ import {
 } from "./normalizar";
 import type { OcurrenciaAgenda } from "./cultura/agenda";
 import { areaDe } from "./cultura/areas";
+import { buscadorDeSedes, vincularSedes } from "./cultura/sedes";
 import { esTallerAnual } from "./cultura/talleres";
 import { rutas } from "./rutas";
 import type {
@@ -113,11 +114,15 @@ export async function leerContenido(conBorradores: boolean, idioma: Idioma): Pro
     return datos && localizarDatos(datos, idioma);
   };
   const taxonomia = (config("categorias") ?? {}) as { categorias?: Categoria[]; etiquetas?: Etiqueta[] };
+  const lugares = de("lugares", normalizarLugar).sort(porTitulo);
+  // Los eventos cargados solo con el nombre de la sede se vinculan a la ficha de ese nombre (lib/cultura/sedes.ts).
+  const titulosEs = new Map(filas.filter((f) => f.coleccion === "lugares").map((f) => [f.slug, String((f.datos as { titulo?: unknown }).titulo ?? "")]));
+  const lugarDeSede = buscadorDeSedes(lugares.map((l) => ({ slug: l.slug, titulos: [l.titulo, titulosEs.get(l.slug) ?? ""] })));
 
   return {
-    lugares: de("lugares", normalizarLugar).sort(porTitulo),
+    lugares,
     experiencias: de("experiencias", normalizarExperiencia).sort(porTitulo),
-    eventos: de("eventos", normalizarEvento),
+    eventos: vincularSedes(de("eventos", normalizarEvento), lugarDeSede),
     recorridos: de("recorridos", normalizarRecorrido).sort(porOrden),
     guias: de("planifica", normalizarGuia).sort(porOrden),
     platos: de("sabores", normalizarPlato).sort(porOrden),
