@@ -151,7 +151,7 @@ describe("Planificador: la respuesta de la IA", () => {
     assert.ok(!esParaComer("museo"));
     assert.ok(!catalogo.find((x) => x.titulo === "Ex Mercado de Abasto")!.comida);
     assert.ok(catalogo.find((x) => x.titulo === "Feria de sabores")!.comida);
-    assert.match(armarPrompt(pedido, catalogo, new Map()), /Feria de sabores \| 2026-11-25 12:30 \| PARA COMER \| zona: Plaza Urquiza/);
+    assert.match(armarPrompt(pedido, catalogo, new Map()), /Feria de sabores | 2026-11-25 12:30 | PARA COMER | AL AIRE LIBRE | zona: Plaza Urquiza\| 2026-11-25 12:30 \| PARA COMER \| zona: Plaza Urquiza/);
   });
 
   it("deja un solo paseo en el Bus Turístico por día", () => {

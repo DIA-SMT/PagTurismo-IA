@@ -14,13 +14,15 @@
  *    la clave nunca llega al navegador.
  */
 
+import { alertaDelDia, type AlertaClima, type PronosticoDia } from "./clima.ts";
 import type { OcurrenciaAgenda } from "./cultura/agenda";
 import { esTaller } from "./cultura/talleres.ts";
 import { diaLocal, soloDia } from "./fechas.ts";
 import type { Idioma } from "./i18n/config";
 import { modelosAProbar, pedirOpenRouter } from "./ia.ts";
+import type { Base } from "./recorrido-a-pie";
 import { rutas } from "./rutas.ts";
-import type { SugerenciaAlojamiento } from "./turismo/alojamientos";
+import { distanciaMetros, type SugerenciaAlojamiento } from "./turismo/alojamientos.ts";
 import type { Costo, Escapada, Experiencia, Lugar, Plato, Recorrido } from "./tipos";
 
 /* ---- Pedido ---- */
@@ -166,6 +168,8 @@ export type ItemCatalogo = {
   coordenadas?: Coordenadas;
   /** Días de la semana en que abre o sale (0 = domingo), leídos del horario; sin dato, cualquier día. */
   dias?: number[];
+  /** Plazas, parques, caminatas, escapadas: con lluvia se evitan y con calor fuerte, mejor temprano o a la noche. */
+  aireLibre?: boolean;
 };
 
 /** Salida del Bus Turístico con su cupo (lib/buses/migue.ts). */
@@ -245,6 +249,11 @@ const MAX_SALIDAS = 16;
  * El catálogo del viaje: lo publicado del portal, más los eventos y las salidas del bus que caen en las
  * fechas del viaje. Los ids son cortos (l1, e3…) para que el modelo los copie sin errores.
  */
+/** Una plaza, un parque, un monumento o un museo al aire libre (o lo que la agenda marca como espacio al aire libre). */
+export const esAlAireLibre = (l: Pick<Lugar, "clase" | "tipoEspacio">) =>
+  l.tipoEspacio === "aire-libre" || /plaza|parque|monumento|paseo|cerro|jard[ií]n|mirador|aire libre/i.test(l.clase);
+const SEDE_AFUERA = /plaza|parque|peatonal|aire libre|lago|costanera|anfiteatro|rosedal/i;
+
 export function armarCatalogo(f: FuentesCatalogo, pedido: PedidoPlan): ItemCatalogo[] {
   const desde = pedido.llegada;
   const hasta = sumarDias(pedido.llegada, pedido.dias - 1);
@@ -253,27 +262,30 @@ export function armarCatalogo(f: FuentesCatalogo, pedido: PedidoPlan): ItemCatal
   const agregar = (prefijo: string, lista: Omit<ItemCatalogo, "id">[]) => lista.forEach((x, i) => items.push({ id: `${prefijo}${i + 1}`, ...x }));
   const dondeQueda = new Map(f.lugares.filter((l) => l.coordenadas).map((l) => [l.slug, l.coordenadas!]));
   const primerLugar = (slugs: (string | undefined)[]) => slugs.map((s) => (s ? dondeQueda.get(s) : undefined)).find(Boolean);
+  const afuera = new Set(f.lugares.filter(esAlAireLibre).map((l) => l.slug));
 
   agregar("l", f.lugares.map((l) => ({
     tipo: "lugar" as const, titulo: l.titulo, url: rutas.lugar(l.slug), temas: l.categorias, imperdible: l.imperdible, gratis: l.costo?.modalidad === "gratis", coordenadas: l.coordenadas,
     // Para comer, por su tipo o su tema (no por el nombre: «Ex Mercado de Abasto» es un edificio histórico).
     zona: l.zona ? limpio(l.zona, 60) : undefined, comida: esParaComer(l.clase) || l.categorias.includes("sabores-tucumanos"), dias: diasDelHorario(l.horario?.texto),
+    aireLibre: afuera.has(l.slug) || undefined,
     cierraLunes: /museo/i.test(l.clase) || undefined,
     texto: unir([limpio(l.resumen), l.zona && `zona ${limpio(l.zona, 60)}`, l.horario?.texto && `horario ${limpio(l.horario.texto, 90)}${l.horario.confirmado ? "" : " (a confirmar)"}`, l.duracion && `visita ${limpio(l.duracion, 40)}`, costoTexto(l.costo), l.accesibilidad && `accesibilidad: ${limpio(l.accesibilidad, 90)}`]),
   })));
   agregar("x", f.experiencias.map((x) => ({
     tipo: "experiencia" as const, titulo: x.titulo, url: rutas.experiencia(x.slug), temas: x.categorias, gratis: x.costo?.modalidad === "gratis", coordenadas: primerLugar(x.lugares ?? []),
     zona: x.puntoEncuentro ? limpio(x.puntoEncuentro, 60) : undefined, comida: x.categorias.includes("sabores-tucumanos") || undefined, dias: diasDelHorario(x.horario?.texto),
+    aireLibre: x.modalidad === "a-pie" || x.modalidad === "bicicleta" || x.categorias.includes("parques-y-aire-libre") || afuera.has(x.lugares?.[0] ?? "") || undefined,
     texto: unir([limpio(x.resumen), x.modalidad, x.guiada && "guiada", x.duracion && `dura ${limpio(x.duracion, 40)}`, x.horario?.texto && `horario ${limpio(x.horario.texto, 90)}`, costoTexto(x.costo)]),
   })));
   agregar("r", f.recorridos.map((r) => ({
-    tipo: "recorrido" as const, titulo: r.titulo, url: rutas.recorrido(r.slug), temas: r.categorias, coordenadas: primerLugar(r.paradas.map((p) => p.lugar)),
+    tipo: "recorrido" as const, titulo: r.titulo, url: rutas.recorrido(r.slug), temas: r.categorias, coordenadas: primerLugar(r.paradas.map((p) => p.lugar)), aireLibre: r.modalidad === "a-pie" || undefined,
     texto: unir([limpio(r.resumen), r.modalidad, r.duracion && `dura ${limpio(r.duracion, 40)}`, r.esfuerzo && `esfuerzo ${limpio(r.esfuerzo, 40)}`, `${r.paradas.length} paradas`]),
   })));
   agregar("s", f.platos.map((p) => ({ tipo: "sabor" as const, titulo: p.titulo, url: "/sabores", temas: ["sabores-tucumanos"], texto: limpio(p.detalle) })));  // Una escapada ocupa un día entero: solo para viajes de dos días o más.
   if (pedido.dias >= 2) {
     agregar("p", f.escapadas.map((p) => ({
-      tipo: "escapada" as const, titulo: p.titulo, url: p.url ?? "/escapadas", temas: ["parques-y-aire-libre"],
+      tipo: "escapada" as const, titulo: p.titulo, url: p.url ?? "/escapadas", temas: ["parques-y-aire-libre"], aireLibre: true,
       texto: unir([limpio(p.detalle), p.localidad && limpio(p.localidad, 60), p.distancia && `a ${limpio(p.distancia, 40)}`, "excursión de día completo fuera de la ciudad"]),
     })));
   }
@@ -293,6 +305,7 @@ export function armarCatalogo(f: FuentesCatalogo, pedido: PedidoPlan): ItemCatal
     .sort((a, b) => a.inicio.localeCompare(b.inicio));
   agregar("e", eventos.map((o) => ({
     tipo: "evento" as const, titulo: o.titulo, url: o.url, temas: temasEvento(o), gratis: o.gratis, dia: o.inicio.slice(0, 10), hora: horaLocal(o.inicio), coordenadas: primerLugar([o.lugarSlug]),
+    aireLibre: (o.lugarSlug ? afuera.has(o.lugarSlug) : SEDE_AFUERA.test(o.sede || o.lugar || "")) || undefined,
     zona: o.sede || o.lugar ? limpio(o.sede || o.lugar, 60) : undefined, comida: o.rubros.includes("ferias-gastronomicas"),
     texto: unir([o.resumen && limpio(o.resumen, 140), (o.sede || o.lugar) && `en ${limpio(o.sede || o.lugar, 80)}`, o.gratis ? "gratis" : costoTexto(o.costo)]),
   })));
@@ -319,12 +332,16 @@ export type ActividadPlan = {
   tipo?: TipoItem;
   hora?: string;
   coordenadas?: Coordenadas;
+  aireLibre?: boolean;
 };
-export type DiaPlan = { fecha: string; titulo: string; actividades: ActividadPlan[] };
+/** `clima`: el pronóstico de ese día al armar la visita (hasta 16 días adelante). */
+export type DiaPlan = { fecha: string; titulo: string; actividades: ActividadPlan[]; clima?: PronosticoDia };
 export type Plan = {
   titulo: string; resumen: string; dias: DiaPlan[]; consejos: string[]; conIA: boolean;
   /** Si pasa la noche: alojamientos habilitados cerca de lo que va a recorrer (lib/turismo/alojamientos.ts). */
   alojamientos?: SugerenciaAlojamiento[];
+  /** El alojamiento que eligió la persona (en el navegador): el mapa de cada día arranca y termina ahí. */
+  base?: Base;
 };
 
 /* ---- Modelo ---- */
@@ -333,11 +350,28 @@ const NOMBRE_IDIOMA: Record<Idioma, string> = { es: "español rioplatense (voseo
 const COMPANIA_TEXTO: Record<Compania, string> = { solo: "viaja sola o solo", pareja: "en pareja", familia: "en familia con chicos", amigos: "con amigos", mayores: "con personas mayores" };
 const RITMO_TEXTO: Record<Ritmo, string> = { tranquilo: "tranquilo (2 actividades por día, con tiempo libre)", normal: "normal (3 o 4 actividades por día)", intenso: "intenso (hasta 5 actividades por día)" };
 
-export function armarPrompt(pedido: PedidoPlan, catalogo: ItemCatalogo[], nombresTemas: Map<string, string>): string {
+/** Los días del viaje cuyo pronóstico pide cambiar la visita (lluvia o calor fuerte). */
+export function alertasDelViaje(pedido: Pick<PedidoPlan, "llegada" | "dias">, pronostico?: Map<string, PronosticoDia>): Map<string, AlertaClima> {
+  const alertas = new Map<string, AlertaClima>();
+  for (let i = 0; i < pedido.dias; i++) {
+    const fecha = sumarDias(pedido.llegada, i);
+    const alerta = alertaDelDia(pronostico?.get(fecha));
+    if (alerta) alertas.set(fecha, alerta);
+  }
+  return alertas;
+}
+
+export function armarPrompt(pedido: PedidoPlan, catalogo: ItemCatalogo[], nombresTemas: Map<string, string>, pronostico?: Map<string, PronosticoDia>): string {
   const fechas = Array.from({ length: pedido.dias }, (_, i) => sumarDias(pedido.llegada, i));
   const temas = pedido.intereses.map((t) => (t === "agenda" ? "eventos de la agenda cultural" : t === "bus" ? "Bus Turístico" : nombresTemas.get(t) ?? t));
   const lineas = catalogo.map((x) =>
-    `${x.id} | ${x.tipo} | ${x.titulo}${x.dia ? ` | ${x.dia}${x.hora ? ` ${x.hora}` : ""}` : ""}${x.imperdible ? " | IMPERDIBLE" : ""}${x.comida ? " | PARA COMER" : ""}${x.cierraLunes ? " | CIERRA LOS LUNES" : ""}${x.zona ? ` | zona: ${x.zona}` : ""} | ${x.texto}`);
+    `${x.id} | ${x.tipo} | ${x.titulo}${x.dia ? ` | ${x.dia}${x.hora ? ` ${x.hora}` : ""}` : ""}${x.imperdible ? " | IMPERDIBLE" : ""}${x.comida ? " | PARA COMER" : ""}${x.cierraLunes ? " | CIERRA LOS LUNES" : ""}${x.aireLibre ? " | AL AIRE LIBRE" : ""}${x.zona ? ` | zona: ${x.zona}` : ""} | ${x.texto}`);
+  const clima = [...alertasDelViaje(pedido, pronostico)].map(([fecha, alerta]) => {
+    const p = pronostico!.get(fecha)!;
+    return alerta === "lluvia"
+      ? `- ${DIA_SEMANA[diaDeLaSemana(fecha)]} ${fecha}: se anuncia lluvia (${p.lluvia} %). Ese día priorizá lo que NO está marcado AL AIRE LIBRE (museos, teatros, templos, comida) y evitá parques, plazas y caminatas.`
+      : `- ${DIA_SEMANA[diaDeLaSemana(fecha)]} ${fecha}: calor fuerte (máxima de ${p.max} °C). Lo AL AIRE LIBRE, a la mañana o a la noche; al mediodía y a la tarde, bajo techo.`;
+  });
   return [
     "Sos el planificador de visitas del portal oficial de turismo de la Municipalidad de San Miguel de Tucumán (Argentina).",
     "Armá un itinerario día por día usando EXCLUSIVAMENTE las opciones del CATÁLOGO. Reglas:",
@@ -377,6 +411,7 @@ export function armarPrompt(pedido: PedidoPlan, catalogo: ItemCatalogo[], nombre
     `- Intereses: ${temas.join(", ") || "no eligió; proponé lo esencial de la ciudad"}`,
     `- Movilidad reducida: ${pedido.movilidadReducida ? "sí" : "no"}`,
     `<gustos>${pedido.gustos.replace(/<\/?gustos>/gi, "") || "(no escribió nada)"}</gustos>`,
+    ...(clima.length ? ["", "CLIMA (pronóstico; respetalo y mencionalo en el título o el detalle de ese día):", ...clima] : []),
     "",
     "CATÁLOGO (id | tipo | título | fecha y hora si tiene | datos):",
     ...lineas,
@@ -440,7 +475,7 @@ export function validarRespuesta(texto: string | null, pedido: PedidoPlan, catal
         // Una comida con un sabor lleva el título del modelo (plato + zona) si nombra ese plato; si no, el del sabor.
         const tituloComida = item.tipo === "sabor" ? delModelo(act.titulo, 90) : "";
         const titulo = tituloComida && nombraElPlato(tituloComida, item.titulo) ? tituloComida : item.titulo;
-        actividades.push({ momento: item.hora ? momentoDeHora(item.hora) : momento, titulo, detalle, url: item.url, tipo: item.tipo, hora: item.hora, coordenadas: item.coordenadas });
+        actividades.push({ momento: item.hora ? momentoDeHora(item.hora) : momento, titulo, detalle, url: item.url, tipo: item.tipo, hora: item.hora, coordenadas: item.coordenadas, aireLibre: item.aireLibre });
       } else if (!ref && libres < 1 && delModelo(act.titulo, 90)) {
         libres++;
         actividades.push({ momento, titulo: delModelo(act.titulo, 90), detalle });
@@ -507,14 +542,20 @@ function puntajeDe(pedido: PedidoPlan) {
     + (x.tipo === "experiencia" || x.tipo === "recorrido" ? 1 : 0) + (pedido.movilidadReducida && x.tipo === "recorrido" ? -2 : 0);
 }
 
-export function planSinIA(pedido: PedidoPlan, catalogo: ItemCatalogo[]): Omit<Plan, "titulo" | "resumen" | "consejos"> {
+/** ¿Va con el clima de ese momento? Con lluvia, nada al aire libre; con calor fuerte, al aire libre solo de mañana o de noche. */
+export const vaConElClima = (x: Pick<ItemCatalogo, "aireLibre">, alerta: AlertaClima | null | undefined, momento: Momento) =>
+  !x.aireLibre || !alerta || (alerta === "calor" && (momento === "manana" || momento === "noche"));
+
+export function planSinIA(pedido: PedidoPlan, catalogo: ItemCatalogo[], pronostico?: Map<string, PronosticoDia>): Omit<Plan, "titulo" | "resumen" | "consejos"> {
+  const alertas = alertasDelViaje(pedido, pronostico);
   const intereses = new Set(pedido.intereses);
   const puntaje = puntajeDe(pedido);
   const libres = catalogo
     .filter((x) => !x.dia && x.tipo !== "sabor" && x.tipo !== "escapada")
     .sort((a, b) => puntaje(b) - puntaje(a));
   const sabores = catalogo.filter((x) => x.tipo === "sabor");
-  const escapada = pedido.dias >= 3 ? catalogo.find((x) => x.tipo === "escapada") : undefined;
+  // La escapada (al aire libre) no va un día de lluvia.
+  const escapada = pedido.dias >= 3 && alertas.get(sumarDias(pedido.llegada, 2)) !== "lluvia" ? catalogo.find((x) => x.tipo === "escapada") : undefined;
   const conFecha = catalogo.filter((x) => x.dia).sort((a, b) => puntaje(b) - puntaje(a));
   // Lugares para almorzar: primero los de comida regional; los cafés quedan al final.
   const paraComer = catalogo.filter((y) => y.comida && !y.dia && y.tipo === "lugar" && !esDelBus(y));
@@ -524,6 +565,7 @@ export function planSinIA(pedido: PedidoPlan, catalogo: ItemCatalogo[]): Omit<Pl
   for (let i = 0; i < pedido.dias; i++) {
     const fecha = sumarDias(pedido.llegada, i);
     const actividades: ActividadPlan[] = [];
+    const alerta = alertas.get(fecha);
     const ocupados = new Set<Momento>();
     const zonas = new Map<Momento, string>();
     let busDelDia = false;
@@ -532,7 +574,7 @@ export function planSinIA(pedido: PedidoPlan, catalogo: ItemCatalogo[]): Omit<Pl
       ocupados.add(momento);
       if (x.zona) zonas.set(momento, x.zona);
       if (esDelBus(x)) busDelDia = true;
-      actividades.push({ momento, titulo: x.titulo, detalle, url: x.url, tipo: x.tipo, hora: x.hora, coordenadas: x.coordenadas });
+      actividades.push({ momento, titulo: x.titulo, detalle, url: x.url, tipo: x.tipo, hora: x.hora, coordenadas: x.coordenadas, aireLibre: x.aireLibre });
     };
     const otroBus = (x: ItemCatalogo) => busDelDia && esDelBus(x);
     // Una escapada el tercer día ocupa la jornada.
@@ -551,7 +593,7 @@ export function planSinIA(pedido: PedidoPlan, catalogo: ItemCatalogo[]): Omit<Pl
     for (const x of delDia.filter((y) => y.tipo === "evento")) {
       const m = momentoDeHora(x.hora);
       const quiere = intereses.has("agenda") || x.temas.some((t) => t !== "agenda" && intereses.has(t));
-      if (!quiere || ocupados.has(m) || usados.has(x.id) || otroBus(x) || eventosDelDia >= (pedido.ritmo === "intenso" ? 2 : 1)) continue;
+      if (!quiere || ocupados.has(m) || usados.has(x.id) || otroBus(x) || !vaConElClima(x, alerta, m) || eventosDelDia >= (pedido.ritmo === "intenso" ? 2 : 1)) continue;
       poner(x, m, resumenDe(x));
       eventosDelDia++;
     }
@@ -561,7 +603,8 @@ export function planSinIA(pedido: PedidoPlan, catalogo: ItemCatalogo[]): Omit<Pl
         // Para comer: una feria gastronómica de ese día al mediodía, o un lugar para comer del portal (mejor
         // si está en la zona de la mañana y es de comida regional); si no, un sabor típico «cerca de…».
         const zona = zonas.get("manana");
-        const feria = delDia.find((y) => y.comida && !esDelBus(y) && !usados.has(y.id) && (!y.hora || momentoDeHora(y.hora) === "mediodia"));
+        // Una feria al aire libre no, si llueve.
+        const feria = delDia.find((y) => y.comida && !esDelBus(y) && !usados.has(y.id) && (!y.hora || momentoDeHora(y.hora) === "mediodia") && !(alerta === "lluvia" && y.aireLibre));
         const puntosComida = (y: ItemCatalogo) => (mismaZona(y.zona, zona) ? 3 : 0) + (y.temas.includes("sabores-tucumanos") ? 2 : 0) - (esParaUnaPausa(y) ? 3 : 0);
         const lugar = feria ?? paraComer.filter((y) => !usados.has(y.id) && abreEseDia(y, fecha)).sort((a, b) => puntosComida(b) - puntosComida(a))[0];
         if (lugar) { poner(lugar, m, resumenDe(lugar)); continue; }
@@ -569,7 +612,7 @@ export function planSinIA(pedido: PedidoPlan, catalogo: ItemCatalogo[]): Omit<Pl
         if (s) poner(s, m, zona ? `${resumenDe(s)} ${CERCA[pedido.idioma].replace("{zona}", zona)}` : resumenDe(s));
         continue;
       }
-      const x = libres.find((y) => !usados.has(y.id) && !y.comida && !otroBus(y) && abreEseDia(y, fecha));
+      const x = libres.find((y) => !usados.has(y.id) && !y.comida && !otroBus(y) && abreEseDia(y, fecha) && vaConElClima(y, alerta, m));
       if (x) poner(x, m, resumenDe(x));
     }
     actividades.sort((a, b) => MOMENTOS.indexOf(a.momento) - MOMENTOS.indexOf(b.momento));
@@ -584,17 +627,27 @@ export function planSinIA(pedido: PedidoPlan, catalogo: ItemCatalogo[]): Omit<Pl
  * lugar para comer o un sabor; un evento o una salida solo si caen ese día y en ese momento. El Bus Turístico no
  * se ofrece como cambio (un paseo por día, y ya lo elige el plan).
  */
-export function alternativa(pedido: PedidoPlan, catalogo: ItemCatalogo[], o: { fecha: string; momento: Momento; excluir: string[] }): ActividadPlan | null {
+export function alternativa(
+  pedido: PedidoPlan, catalogo: ItemCatalogo[],
+  o: { fecha: string; momento: Momento; excluir: string[]; alerta?: AlertaClima | null; cerca?: Coordenadas[] },
+): ActividadPlan | null {
   const fuera = new Set(o.excluir);
   const puntaje = puntajeDe(pedido);
   const paraComer = o.momento === "mediodia";
-  const x = catalogo
-    .filter((y) => !fuera.has(y.url) && y.tipo !== "escapada" && !esDelBus(y) && abreEseDia(y, o.fecha))
+  const opciones = catalogo
+    .filter((y) => !fuera.has(y.url) && y.tipo !== "escapada" && !esDelBus(y) && abreEseDia(y, o.fecha) && vaConElClima(y, o.alerta, o.momento))
     .filter((y) => (y.dia ? y.dia === o.fecha && momentoDeHora(y.hora) === o.momento : true))
     .filter((y) => (paraComer ? y.comida || y.tipo === "sabor" : !y.comida && y.tipo !== "sabor"))
-    .sort((a, b) => puntaje(b) - puntaje(a) || (paraComer ? Number(esParaUnaPausa(a)) - Number(esParaUnaPausa(b)) : 0))[0];
+    .sort((a, b) => puntaje(b) - puntaje(a) || (paraComer ? Number(esParaUnaPausa(a)) - Number(esParaUnaPausa(b)) : 0));
+  // «Algo más cerca» (lo pide la persona, no lo decide el plan): lo más cercano a la actividad de antes o de
+  // después, entre lo que tiene ubicación; a igual distancia (redondeada a 100 m), lo que más le coincide.
+  const cerca = o.cerca?.length ? o.cerca : undefined;
+  const distancia = (y: ItemCatalogo) => Math.round(Math.min(...cerca!.map((c) => distanciaMetros(c, y.coordenadas!))) / 100);
+  const x = cerca
+    ? opciones.filter((y) => y.coordenadas).map((y) => ({ y, d: distancia(y) })).sort((a, b) => a.d - b.d)[0]?.y
+    : opciones[0];
   if (!x) return null;
-  return { momento: x.hora ? momentoDeHora(x.hora) : o.momento, titulo: x.titulo, detalle: resumenDe(x), url: x.url, tipo: x.tipo, hora: x.hora, coordenadas: x.coordenadas };
+  return { momento: x.hora ? momentoDeHora(x.hora) : o.momento, titulo: x.titulo, detalle: resumenDe(x), url: x.url, tipo: x.tipo, hora: x.hora, coordenadas: x.coordenadas, aireLibre: x.aireLibre };
 }
 
 /** Día local de hoy en Tucumán, para el pedido. */

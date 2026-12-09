@@ -7,13 +7,19 @@ import { MapaDelDia, enlaceComoLlegar } from "./MapaDelDia";
 import { Vinculo as Link, useIdioma } from "@/components/i18n/Idioma";
 import { formatear } from "@/lib/i18n/definir";
 import { LOCALE, localizarRuta, type Idioma } from "@/lib/i18n/config";
+import type { comun } from "@/lib/i18n/textos/comun";
 import type { planificador } from "@/lib/i18n/textos/planificador";
+import { alertaDelDia } from "@/lib/clima";
 import type { ActividadPlan, Compania, DiaPlan, Plan, Ritmo } from "@/lib/planificador";
 import {
-  LEJOS_METROS, distanciaTexto, duracionTexto, paradasDelDia, textoDePuntos, type Parada, type RecorridoAPie,
+  LEJOS_METROS, distanciaTexto, duracionTexto, paradasDelDia, textoDePuntos, type Base, type Parada, type Punto, type RecorridoAPie,
 } from "@/lib/recorrido-a-pie";
+import type { TipoAlojamiento } from "@/lib/turismo/alojamientos";
 
 type Textos = (typeof planificador)["es"];
+type Cielo = (typeof comun)["es"]["clima"];
+/** Un alojamiento habilitado para elegir como punto de partida (la página pasa la lista del Ente). */
+export type AlojamientoParaElegir = Punto & { id: string; nombre: string; tipo: TipoAlojamiento; estrellas: number };
 
 const RITMOS: Ritmo[] = ["tranquilo", "normal", "intenso"];
 const COMPANIAS: Compania[] = ["solo", "pareja", "familia", "amigos", "mayores"];
@@ -81,7 +87,9 @@ function DiaEnMapa({ dia, n, t, recorrido }: { dia: DiaPlan; n: number; t: Texto
  * Planificador de la visita (Planificá tu visita): una pregunta por vez en una tarjeta compacta y el
  * itinerario que devuelve /api/planifica/itinerario. El último plan queda en este navegador.
  */
-export function PlanificadorVisita({ t, temas, hoy }: { t: Textos; temas: { id: string; titulo: string }[]; hoy: string }) {
+export function PlanificadorVisita({ t, cielo, alojamientos = [], temas, hoy }: {
+  t: Textos; cielo: Cielo; alojamientos?: AlojamientoParaElegir[]; temas: { id: string; titulo: string }[]; hoy: string;
+}) {
   const idioma = useIdioma();
   const id = useId();
   const manana = sumarDia(hoy, 1);
@@ -136,7 +144,7 @@ export function PlanificadorVisita({ t, temas, hoy }: { t: Textos; temas: { id: 
   }, [estado]);
 
   const recorridos = useMemo<RecorridoDia[]>(() => (plan?.dias ?? []).map((d) => {
-    const paradas = paradasDelDia(d.actividades);
+    const paradas = paradasDelDia(d.actividades, plan?.base);
     const clave = paradas.length > 1 ? textoDePuntos(paradas) : "";
     return { paradas, clave, aPie: clave ? caminos[clave] : undefined };
   }), [plan, caminos]);
@@ -171,11 +179,11 @@ export function PlanificadorVisita({ t, temas, hoy }: { t: Textos; temas: { id: 
   };
 
   /** «Otra opción» para una actividad: se pide al servidor (sin IA, al instante) y se reemplaza en el plan. */
-  async function cambiarActividad(i: number, j: number) {
+  async function cambiarActividad(i: number, j: number, cerca?: Punto[]) {
     if (!plan || cambiando) return;
     const dia = plan.dias[i];
     const actual = dia.actividades[j];
-    const clave = `${i}-${j}`;
+    const clave = `${i}-${j}${cerca ? "-cerca" : ""}`;
     setCambiando(clave);
     setAnuncio("");
     const enPlan = plan.dias.flatMap((d) => d.actividades.flatMap((a) => (a.url ? [a.url] : [])));
@@ -183,10 +191,10 @@ export function PlanificadorVisita({ t, temas, hoy }: { t: Textos; temas: { id: 
       const respuesta = await fetch("/api/planifica/alternativa", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...r, idioma, fecha: dia.fecha, momento: actual.momento, excluir: [...new Set([...enPlan, ...descartadas])] }),
+        body: JSON.stringify({ ...r, idioma, fecha: dia.fecha, momento: actual.momento, excluir: [...new Set([...enPlan, ...descartadas])], cerca }),
       });
       const datos = (await respuesta.json()) as { actividad?: ActividadPlan | null };
-      if (!respuesta.ok || !datos.actividad) { setAnuncio(t.sinOtra); return; }
+      if (!respuesta.ok || !datos.actividad) { setAnuncio(cerca ? t.sinCerca : t.sinOtra); return; }
       const nueva = datos.actividad;
       if (actual.url) setDescartadas((x) => [...x, actual.url!]);
       const dias = plan.dias.map((d, k) => (k !== i ? d : { ...d, actividades: d.actividades.map((a, m) => (m === j ? nueva : a)) }));
@@ -197,6 +205,15 @@ export function PlanificadorVisita({ t, temas, hoy }: { t: Textos; temas: { id: 
     } finally {
       setCambiando(null);
     }
+  }
+
+  /** El alojamiento como punto de partida de cada día (queda guardado con la visita). */
+  function elegirBase(idAlojamiento: string) {
+    if (!plan) return;
+    const a = alojamientos.find((x) => x.id === idAlojamiento);
+    const base: Base | undefined = a ? { id: a.id, nombre: a.nombre, lat: a.lat, lng: a.lng } : undefined;
+    guardar({ ...plan, base });
+    setAnuncio(base ? formatear(t.base.elegido, { nombre: base.nombre }) : t.base.quitado);
   }
 
   async function compartir(texto: string) {
@@ -238,14 +255,17 @@ export function PlanificadorVisita({ t, temas, hoy }: { t: Textos; temas: { id: 
     const intl = LOCALE[idioma].intl;
     const resumenDelDia = (rd: RecorridoDia) => {
       if (!rd.aPie) return null;
+      const paradas = rd.paradas.filter((p) => !p.base).length;
       const metros = rd.aPie.tramos.reduce((x, y) => x + y.metros, 0);
       const minutos = rd.aPie.tramos.reduce((x, y) => x + y.minutos, 0);
-      return <span className="planificador__resumen-recorrido">{formatear(t.resumenDia, { paradas: rd.paradas.length, dist: distanciaTexto(metros, intl), tiempo: duracionTexto(minutos) })}</span>;
+      return <span className="planificador__resumen-recorrido">{formatear(paradas === 1 ? t.resumenDiaUna : t.resumenDia, { paradas, dist: distanciaTexto(metros, intl), tiempo: duracionTexto(minutos) })}</span>;
     };
     const tramoHasta = (rd: RecorridoDia, parada: Parada) => {
-      const tramo = rd.aPie?.tramos[parada.numero - 2];
+      const k = rd.paradas.indexOf(parada);
+      const tramo = k > 0 ? rd.aPie?.tramos[k - 1] : undefined;
       if (!tramo) return null;
-      const desde = rd.paradas[parada.numero - 2].titulos.at(-1)!;
+      const anterior = rd.paradas[k - 1];
+      const desde = anterior.base ? t.base.tuAlojamiento : anterior.titulos.at(-1)!;
       const lejos = tramo.metros > LEJOS_METROS;
       return (
         <p className={`planificador__tramo${lejos ? " planificador__tramo--lejos" : ""}`}>
@@ -254,7 +274,25 @@ export function PlanificadorVisita({ t, temas, hoy }: { t: Textos; temas: { id: 
         </p>
       );
     };
-    // Como en el mapa: la primera parada en verde y la última en azul oscuro.
+    /** Al final del día, la vuelta al alojamiento (si lo eligió y el camino llegó). */
+    const vuelta = (rd: RecorridoDia) => {
+      const tramo = rd.paradas.at(-1)?.base ? rd.aPie?.tramos.at(-1) : undefined;
+      if (!tramo) return null;
+      const lejos = tramo.metros > LEJOS_METROS;
+      return (
+        <p className={`planificador__tramo planificador__tramo--vuelta${lejos ? " planificador__tramo--lejos" : ""}`}>
+          <Icono nombre={lejos ? "bus-linea" : "cama"} tamano={14} />
+          {formatear(lejos ? t.base.vueltaLejos : t.base.vuelta, { tiempo: duracionTexto(tramo.minutos), dist: distanciaTexto(tramo.metros, intl) })}
+        </p>
+      );
+    };
+    /** Para «Algo más cerca»: dónde se está antes y después de esa actividad (otra actividad o el alojamiento). */
+    const vecinos = (d: DiaPlan, j: number): Punto[] => {
+      const antes = d.actividades.slice(0, j).reverse().find((a) => a.coordenadas)?.coordenadas ?? plan.base;
+      const despues = d.actividades.slice(j + 1).find((a) => a.coordenadas)?.coordenadas ?? plan.base;
+      return [antes, despues].filter((p): p is Punto => !!p).map((p) => ({ lat: p.lat, lng: p.lng }));
+    };
+    // Como en el mapa: la primera parada en verde y la última en azul oscuro (el alojamiento no cuenta).
     const marcaDe = (p: Parada, total: number) => (total < 2 ? "" : p.numero === 1 ? " planificador__numero--inicio" : p.numero === total ? " planificador__numero--fin" : "");
     const alternarMapa = (fecha: string) => setMapas((x) => { const y = new Set(x); if (y.has(fecha)) y.delete(fecha); else y.add(fecha); return y; });
     return (
@@ -288,6 +326,26 @@ export function PlanificadorVisita({ t, temas, hoy }: { t: Textos; temas: { id: 
           <Icono nombre={plan.conIA ? "chispas" : "info"} tamano={18} /> {plan.conIA ? t.conIA : t.sinIA}
         </p>
 
+        {alojamientos.length > 0 && (
+          <div className="planificador__base">
+            <label htmlFor={`${id}-base`}><Icono nombre="cama" tamano={18} /> {t.base.etiqueta}</label>
+            <select id={`${id}-base`} value={plan.base?.id ?? ""} onChange={(e) => elegirBase(e.target.value)} aria-describedby={`${id}-base-ayuda`}>
+              <option value="">{t.base.ninguno}</option>
+              {plan.alojamientos?.length ? (
+                <optgroup label={t.base.cerca}>
+                  {plan.alojamientos.map((a) => <option key={a.id} value={a.id}>{a.nombre}</option>)}
+                </optgroup>
+              ) : null}
+              <optgroup label={t.base.todos}>
+                {alojamientos.filter((a) => !plan.alojamientos?.some((x) => x.id === a.id)).map((a) => (
+                  <option key={a.id} value={a.id}>{a.nombre} · {t.alojarse.tipos[a.tipo]}{a.estrellas > 0 ? ` ${"★".repeat(a.estrellas)}` : ""}</option>
+                ))}
+              </optgroup>
+            </select>
+            <p id={`${id}-base-ayuda`}>{t.base.ayuda}</p>
+          </div>
+        )}
+
         <ol className="planificador__dias">
           {plan.dias.map((d, i) => (
             <li key={d.fecha} className="planificador__dia">
@@ -295,6 +353,17 @@ export function PlanificadorVisita({ t, temas, hoy }: { t: Textos; temas: { id: 
                 <span>{formatear(t.dia, { n: i + 1 })}</span> {fechaLarga(d.fecha)}
                 {d.titulo && <small>{d.titulo}</small>}
               </h3>
+              {d.clima && (
+                <p className="planificador__clima" title={t.pronosticoDe}>
+                  <Icono nombre={d.clima.icono} tamano={18} />
+                  {formatear(t.climaDia, { cielo: cielo[d.clima.estado], min: d.clima.min, max: d.clima.max, lluvia: d.clima.lluvia })}
+                </p>
+              )}
+              {alertaDelDia(d.clima) && (
+                <p className={`planificador__alerta-clima planificador__alerta-clima--${alertaDelDia(d.clima)}`}>
+                  {alertaDelDia(d.clima) === "lluvia" ? t.avisoLluvia : formatear(t.avisoCalor, { max: d.clima!.max })}
+                </p>
+              )}
               <div className="planificador__recorrido">
                 <button type="button" className="planificador__ver-mapa" aria-expanded={mapas.has(d.fecha)} onClick={() => alternarMapa(d.fecha)}>
                   <Icono nombre="mapa" tamano={16} /> {mapas.has(d.fecha) ? t.ocultarMapa : t.verMapa}
@@ -316,8 +385,9 @@ export function PlanificadorVisita({ t, temas, hoy }: { t: Textos; temas: { id: 
                         {a.tipo && (
                           <span className="planificador__tipo"><Icono nombre={ICONO_TIPO[a.tipo] ?? "estrella"} tamano={14} /> {t.tipos[a.tipo]}</span>
                         )}
+                        {a.aireLibre && alertaDelDia(d.clima) && <span className="planificador__aire-libre">{t.aireLibre}</span>}
                         <strong className="planificador__titulo">
-                          {parada && <span className={`planificador__numero${marcaDe(parada, recorridos[i].paradas.length)}`} title={formatear(t.parada, { n: parada.numero })}>
+                          {parada && <span className={`planificador__numero${marcaDe(parada, recorridos[i].paradas.filter((p) => !p.base).length)}`} title={formatear(t.parada, { n: parada.numero })}>
                             <span aria-hidden="true">{parada.numero}</span><span className="visualmente-oculto">{formatear(t.parada, { n: parada.numero })}: </span>
                           </span>}
                           {a.url ? <Link href={a.url}>{a.titulo}</Link> : a.titulo}
@@ -333,6 +403,12 @@ export function PlanificadorVisita({ t, temas, hoy }: { t: Textos; temas: { id: 
                               <Icono nombre="refrescar" tamano={14} /> {cambiando === `${i}-${j}` ? t.cambiando : t.cambiar}
                             </button>
                           )}
+                          {a.tipo !== "bus" && a.tipo !== "escapada" && vecinos(d, j).length > 0 && (
+                            <button type="button" className="planificador__cambiar" onClick={() => cambiarActividad(i, j, vecinos(d, j))}
+                              disabled={cambiando !== null} aria-label={formatear(t.masCercaDe, { titulo: a.titulo })}>
+                              <Icono nombre="ubicacion" tamano={14} /> {cambiando === `${i}-${j}-cerca` ? t.cambiando : t.masCerca}
+                            </button>
+                          )}
                         </div>
                       </div>
                     </li>
@@ -342,12 +418,13 @@ export function PlanificadorVisita({ t, temas, hoy }: { t: Textos; temas: { id: 
               ) : (
                 <p className="planificador__libre">{t.sinActividades}</p>
               )}
+              {vuelta(recorridos[i])}
             </li>
           ))}
         </ol>
 
         <p className="visualmente-oculto" aria-live="polite">{anuncio}</p>
-        {anuncio && anuncio === t.sinOtra && <p className="planificador__libre" aria-hidden="true">{anuncio}</p>}
+        {anuncio && (anuncio === t.sinOtra || anuncio === t.sinCerca) && <p className="planificador__libre" aria-hidden="true">{anuncio}</p>}
 
         {plan.consejos.length > 0 && (
           <div className="planificador__consejos">
@@ -370,6 +447,11 @@ export function PlanificadorVisita({ t, temas, hoy }: { t: Textos; temas: { id: 
                     {a.metros < 1000 ? formatear(t.alojarse.metros, { m: a.metros }) : formatear(t.alojarse.km, { km: (a.metros / 1000).toLocaleString(LOCALE[idioma].intl, { maximumFractionDigits: 1 }) })}
                   </span>
                   {a.direccion && <span>{a.direccion}</span>}
+                  {alojamientos.some((x) => x.id === a.id) && (
+                    plan.base?.id === a.id
+                      ? <span className="planificador__base-elegida"><Icono nombre="cama" tamano={14} /> {formatear(t.base.elegido, { nombre: a.nombre })}</span>
+                      : <button type="button" className="planificador__cambiar" onClick={() => elegirBase(a.id)}><Icono nombre="cama" tamano={14} /> {t.base.desdeAca}</button>
+                  )}
                 </li>
               ))}
             </ul>

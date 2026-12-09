@@ -9,8 +9,10 @@ export type Punto = { lat: number; lng: number };
 export type Tramo = { metros: number; minutos: number };
 /** El camino por las calles ([lat, lng] en orden) y cuánto se camina entre una parada y la siguiente. */
 export type RecorridoAPie = { trazado: [number, number][]; tramos: Tramo[] };
-/** Un punto del mapa del día: una o más actividades seguidas en el mismo lugar. */
-export type Parada = Punto & { numero: number; titulos: string[]; actividades: number[] };
+/** Un punto del mapa del día: una o más actividades seguidas en el mismo lugar, o el alojamiento (`base`, número 0). */
+export type Parada = Punto & { numero: number; titulos: string[]; actividades: number[]; base?: boolean };
+/** Dónde se aloja la persona (lo elige en la visita): cada día arranca y termina ahí. */
+export type Base = Punto & { id: string; nombre: string };
 
 /** San Miguel de Tucumán y alrededores (Yerba Buena, Tafí Viejo, Banda del Río Salí): más allá no se camina. */
 const CAJA = { latMin: -27.0, latMax: -26.6, lngMin: -65.45, lngMax: -65.05 };
@@ -23,8 +25,13 @@ const MISMO_LUGAR_METROS = 40;
 export const enTucuman = (p: Punto) =>
   Number.isFinite(p.lat) && Number.isFinite(p.lng) && p.lat >= CAJA.latMin && p.lat <= CAJA.latMax && p.lng >= CAJA.lngMin && p.lng <= CAJA.lngMax;
 
-/** Las paradas del día en orden, numeradas desde 1. Las actividades sin ubicación (o fuera de la ciudad) no cuentan. */
-export function paradasDelDia(actividades: { titulo: string; coordenadas?: Punto }[]): Parada[] {
+/**
+ * Las paradas del día en orden, numeradas desde 1. Las actividades sin ubicación (o fuera de la ciudad) no cuentan.
+ * Con alojamiento elegido, el día arranca y termina ahí (si hay al menos una actividad en el mapa).
+ */
+export function paradasDelDia(actividades: { titulo: string; coordenadas?: Punto }[], base?: Base | null): Parada[] {
+  const conBase = base && enTucuman(base) ? base : undefined;
+  const maximo = conBase ? MAX_PARADAS - 2 : MAX_PARADAS;
   const paradas: Parada[] = [];
   actividades.forEach((a, j) => {
     if (!a.coordenadas || !enTucuman(a.coordenadas)) return;
@@ -34,10 +41,12 @@ export function paradasDelDia(actividades: { titulo: string; coordenadas?: Punto
       ultima.actividades.push(j);
       return;
     }
-    if (paradas.length >= MAX_PARADAS) return;
+    if (paradas.length >= maximo) return;
     paradas.push({ lat: a.coordenadas.lat, lng: a.coordenadas.lng, numero: paradas.length + 1, titulos: [a.titulo], actividades: [j] });
   });
-  return paradas;
+  if (!conBase || !paradas.length) return paradas;
+  const casa = (): Parada => ({ lat: conBase.lat, lng: conBase.lng, numero: 0, titulos: [conBase.nombre], actividades: [], base: true });
+  return [casa(), ...paradas, casa()];
 }
 
 /** Las paradas como texto para la dirección del pedido («lat,lng;lat,lng»): también es la clave de la caché. */
