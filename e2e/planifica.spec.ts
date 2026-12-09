@@ -121,6 +121,110 @@ test.describe("Planificá tu visita", () => {
     await expect(page.getByLabel("¿Dónde te alojás?")).toHaveValue("355");
   });
 
+  test("avisa el horario, se puede quitar, deshacer y sumar, y bajar al calendario @celular", async ({ page }) => {
+    const respuestas = { primeraVez: true, dias: 1, compania: "pareja", ritmo: "normal", intereses: ["historia-y-patrimonio"], gustos: "", movilidadReducida: false, llegada: "2099-01-02" };
+    const actividades = [
+      { momento: "manana", titulo: "Casa Histórica", detalle: "Donde se juró la Independencia.", tipo: "lugar", url: "/lugares/casa-historica" },
+      { momento: "noche", titulo: "Museo de mañana", detalle: "", tipo: "lugar", url: "/lugares/museo-casa-de-la-ciudad", fueraDeHorario: "Martes a domingo: 9 a 13 h" },
+    ];
+    const plan = { titulo: "Tu visita", resumen: "", consejos: [], conIA: true, dias: [{ fecha: "2099-01-02", titulo: "", actividades }] };
+    // «Sumar» usa la misma API que «Otra opción»: se simula para no depender del catálogo de prueba.
+    const pedidos: { momento: string; fecha: string }[] = [];
+    await page.route("**/api/planifica/alternativa", (ruta) => {
+      pedidos.push(ruta.request().postDataJSON());
+      return ruta.fulfill({ json: { actividad: { momento: "tarde", titulo: "Teatro San Martín", detalle: "Una función.", tipo: "lugar", url: "/lugares/teatro-san-martin" } } });
+    });
+    await page.goto("/planifica");
+    await page.evaluate(([p, resp]) => localStorage.setItem("turismo-plan-visita", JSON.stringify({ plan: p, respuestas: resp })), [plan, respuestas] as const);
+    await page.reload();
+    const vista = page.locator(".planificador--plan");
+    const titulos = vista.locator(".planificador__actividad .planificador__titulo a");
+
+    await expect(vista.locator(".planificador__fuera-horario")).toHaveText(/Ojo con el horario \(Martes a domingo: 9 a 13 h\): a esa hora puede estar cerrado/);
+
+    // Quitar y deshacer.
+    await vista.getByRole("button", { name: "Quitar «Museo de mañana» de la visita" }).click();
+    await expect(titulos).toHaveText(["Casa Histórica"]);
+    await expect(vista.locator(".planificador__deshacer")).toContainText("Quitamos «Museo de mañana».");
+    await vista.getByRole("button", { name: "Deshacer" }).click();
+    await expect(titulos).toHaveText(["Casa Histórica", "Museo de mañana"]);
+    await expect(vista.locator(".planificador__deshacer")).toHaveCount(0);
+
+    // Sumar en un momento libre: va en su lugar del día y queda guardado.
+    await vista.getByRole("button", { name: "Sumar una actividad a «Tarde» del día 1" }).click();
+    await expect(titulos).toHaveText(["Casa Histórica", "Teatro San Martín", "Museo de mañana"]);
+    expect(pedidos.at(-1)).toMatchObject({ momento: "tarde", fecha: "2099-01-02" });
+    await expect(vista.getByRole("button", { name: "Sumar una actividad a «Tarde» del día 1" })).toHaveCount(0);
+    await sinDesbordeHorizontal(page);
+    await page.reload();
+    await expect(titulos).toHaveText(["Casa Histórica", "Teatro San Martín", "Museo de mañana"]);
+
+    // Al calendario: un .ics con un evento por actividad, en hora de Tucumán.
+    const [descarga] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: /Al calendario/ }).click()]);
+    expect(descarga.suggestedFilename()).toBe("visita-tucuman.ics");
+    const ics = await (await descarga.createReadStream()).toArray().then((x) => Buffer.concat(x).toString("utf8"));
+    expect(ics.match(/BEGIN:VEVENT/g)).toHaveLength(3);
+    expect(ics).toContain("DTSTART:20990102T130000Z");
+    expect(ics).toContain("SUMMARY:Teatro San Martín");
+  });
+
+  test("¿Te sirvió? se responde una vez y el enlace abre la visita completa en otro navegador", async ({ page, browser }) => {
+    const respuestas = { primeraVez: true, dias: 1, compania: "pareja", ritmo: "normal", intereses: [], gustos: "algo privado", movilidadReducida: false, llegada: "2099-01-02" };
+    const actividades = [{ momento: "manana", titulo: "Casa Histórica", detalle: "Donde se juró la Independencia.", tipo: "lugar", url: "/lugares/casa-historica" }];
+    const plan = { titulo: "La visita de prueba para compartir", resumen: "Un día.", consejos: ["Llevá agua."], conIA: true, dias: [{ fecha: "2099-01-02", titulo: "Historia", actividades }] };
+    await page.goto("/planifica");
+    await page.evaluate(([p, resp]) => localStorage.setItem("turismo-plan-visita", JSON.stringify({ plan: p, respuestas: resp })), [plan, respuestas] as const);
+    await page.reload();
+    const vista = page.locator(".planificador--plan");
+
+    const opinion = page.waitForResponse("**/api/planifica/opinion");
+    await vista.getByRole("button", { name: "Sí", exact: true }).click();
+    expect((await opinion).status()).toBe(200);
+    await expect(vista.getByText("¡Gracias! Nos ayuda a mejorar el planificador.")).toBeVisible();
+    await page.reload();
+    await expect(vista.getByText("¡Gracias! Nos ayuda a mejorar el planificador.")).toBeVisible();
+
+    // El enlace: la misma visita da el mismo código, y no lleva lo que escribió en el formulario.
+    const creado = page.waitForRequest("**/api/planifica/compartir");
+    await vista.getByRole("button", { name: "Copiar enlace" }).click();
+    expect((await creado).postData()).not.toContain("algo privado");
+    const enlace = await vista.getByLabel("Enlace de tu visita").inputValue();
+    expect(enlace).toMatch(/\/planifica\?visita=[A-Za-z0-9_-]{12}$/);
+
+    const otro = await browser.newContext();
+    const ajena = await otro.newPage();
+    await ajena.goto(enlace);
+    const compartida = ajena.locator(".planificador--plan");
+    await expect(compartida.getByRole("heading", { name: "La visita de prueba para compartir" })).toBeVisible();
+    await expect(compartida.getByText(/Te compartieron esta visita/)).toBeVisible();
+    await expect(compartida.getByRole("link", { name: "Casa Histórica" })).toBeVisible();
+    await expect(ajena.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+    // «Armar la mía» saca el enlace de la dirección y arranca el formulario.
+    await compartida.getByRole("button", { name: "Armar la mía" }).click();
+    await expect(ajena.getByRole("heading", { name: "¿Es tu primera vez en Tucumán?" })).toBeVisible();
+    expect(new URL(ajena.url()).search).toBe("");
+    await ajena.goto("/planifica?visita=AAAAAAAAAAAA");
+    await expect(ajena.getByText("Esa visita compartida ya pasó o no existe. Armá la tuya en un minuto.")).toBeVisible();
+    await otro.close();
+  });
+
+  test("la API de compartir solo guarda visitas y saca los enlaces de afuera", async ({ request }) => {
+    const actividad = { momento: "manana", titulo: "Casa Histórica", detalle: "", url: "/lugares/casa-historica" };
+    const plan = { titulo: "Visita", resumen: "", consejos: [], conIA: false, dias: [{ fecha: "2099-01-02", titulo: "", actividades: [actividad, { ...actividad, titulo: "Afuera", url: "https://malo.example" }] }] };
+    for (const cuerpo of [{}, { plan: { ...plan, dias: [] } }, { plan: { ...plan, dias: [{ fecha: "2099-01-02", titulo: "", actividades: [] }] } }]) {
+      expect((await request.post("/api/planifica/compartir", { data: cuerpo })).status()).toBe(400);
+    }
+    const r = await request.post("/api/planifica/compartir", { data: { plan } });
+    expect(r.status()).toBe(200);
+    const { id } = (await r.json()) as { id: string };
+    // La misma visita, el mismo código (no se guarda dos veces).
+    expect(((await (await request.post("/api/planifica/compartir", { data: { plan } })).json()) as { id: string }).id).toBe(id);
+    const html = await (await request.get(`/planifica?visita=${id}`)).text();
+    expect(html).toContain("Afuera");
+    expect(html).not.toContain("malo.example");
+    expect((await request.post("/api/planifica/opinion", { data: { util: "sí", conIA: true, idioma: "es" } })).status()).toBe(400);
+  });
+
   test("la API del recorrido solo acepta paradas dentro de la ciudad", async ({ request }) => {
     for (const p of ["", "-26.83,-65.2", "-34.6,-58.4;-26.83,-65.2", "-26.83,-65.2;x"]) {
       expect((await request.get(`/api/planifica/recorrido?p=${encodeURIComponent(p)}`)).status(), p).toBe(400);

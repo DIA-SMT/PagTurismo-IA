@@ -9,6 +9,7 @@ import { contenido } from "@/lib/datos";
 import { diaLocal } from "@/lib/fechas";
 import { formatear } from "@/lib/i18n/definir";
 import { alternativas, textosActuales } from "@/lib/i18n/servidor";
+import { visitaCompartida } from "@/lib/planificador-servidor";
 import { rutas } from "@/lib/rutas";
 import archivoAlojamientos from "@/datos/turismo/alojamientos.json";
 import type { AlojamientoParaElegir } from "@/components/PlanificadorVisita";
@@ -19,17 +20,23 @@ const ALOJAMIENTOS: AlojamientoParaElegir[] = (archivoAlojamientos as ArchivoAlo
   .flatMap((a) => (a.coordenadas ? [{ id: a.id, nombre: a.nombre, tipo: a.tipo, estrellas: a.estrellas, lat: a.coordenadas.lat, lng: a.coordenadas.lng }] : []))
   .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
 
-export async function generateMetadata(): Promise<Metadata> {
-  const t = await textosActuales();
+type Busqueda = { searchParams: Promise<Record<string, string | string[] | undefined>> };
+const codigoDe = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined);
+
+export async function generateMetadata({ searchParams }: Busqueda): Promise<Metadata> {
+  const [t, sp] = await Promise.all([textosActuales(), searchParams]);
   return {
     title: t.comun.nav.planifica,
     description: t.recorridos.planifica.metaDescripcion,
     alternates: await alternativas("/planifica"),
+    // Una visita compartida es de quien la armó: no se indexa.
+    ...(codigoDe(sp.visita) ? { robots: { index: false, follow: true } } : {}),
   };
 }
 
-export default async function Planifica() {
-  const [c, t, clima] = await Promise.all([contenido(), textosActuales(), getClima()]);
+export default async function Planifica({ searchParams }: Busqueda) {
+  const codigo = codigoDe((await searchParams).visita);
+  const [c, t, clima, compartida] = await Promise.all([contenido(), textosActuales(), getClima(), visitaCompartida(codigo)]);
   const tp = t.recorridos.planifica;
   const guias = c.guias;
   const sitio = c.sitio;
@@ -44,7 +51,8 @@ export default async function Planifica() {
       />
 
       <div className="contenedor bloque-interno">
-        <PlanificadorVisita t={t.planificador} cielo={t.comun.clima} alojamientos={ALOJAMIENTOS} temas={c.categorias.map((k) => ({ id: k.id, titulo: k.titulo }))} hoy={diaLocal(Date.now())} />
+        <PlanificadorVisita t={t.planificador} cielo={t.comun.clima} alojamientos={ALOJAMIENTOS} temas={c.categorias.map((k) => ({ id: k.id, titulo: k.titulo }))} hoy={diaLocal(Date.now())}
+          compartida={compartida} pidioCompartida={!!codigo} />
 
         <ul className="guias">
           {guias.map((g, i) => (
