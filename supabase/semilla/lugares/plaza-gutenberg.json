@@ -1,0 +1,69 @@
+{
+  "estado": "publicado",
+  "horario": {
+    "texto": "",
+    "confirmado": false
+  },
+  "contacto": {},
+  "duracion": "",
+  "porQueIr": "",
+  "descripcion": "",
+  "accesibilidad": "",
+  "imperdible": false,
+  "validacion": {
+    "fecha": "",
+    "responsable": "",
+    "proximaRevision": ""
+  },
+  "titulo": "Plaza Gutenberg",
+  "clase": "plaza",
+  "direccion": "Av. Democracia y Ayacucho",
+  "zona": "Zona sur",
+  "coordenadas": {
+    "lat": -26.866664,
+    "lng": -65.21777
+  },
+  "tipoEspacio": "aire-libre",
+  "categorias": [
+    "parques-y-aire-libre"
+  ],
+  "etiquetas": [
+    "gratis",
+    "en-familia"
+  ],
+  "costo": {
+    "modalidad": "gratis",
+    "detalle": "Espacio público de acceso libre.",
+    "traducciones": {
+      "en": {
+        "detalle": "Public space, free admission."
+      },
+      "pt": {
+        "detalle": "Espaço público de acesso livre."
+      }
+    }
+  },
+  "resumen": "Plaza de la zona sur, remodelada en 2025, con un anfiteatro para actividades culturales, juegos infantiles y un sector deportivo. Recibe actividades de «Muni en las Plazas».",
+  "fuentes": [
+    {
+      "url": "https://www.lagaceta.com.ar/nota/1109034/sociedad/rossana-chahla-inauguro-remodelacion-plaza-gutenberg-zona-sur-capital.html",
+      "titulo": "La Gaceta (22/10/2025): remodelación de la plaza Gutenberg"
+    },
+    {
+      "url": "https://www.openstreetmap.org/way/1393414796",
+      "titulo": "OpenStreetMap — plaza en Av. Democracia y Ayacucho"
+    }
+  ],
+  "traducciones": {
+    "en": {
+      "titulo": "Plaza Gutenberg",
+      "clase": "square",
+      "resumen": "A square in the south of the city, renovated in 2025, with an amphitheatre for cultural activities, a playground and a sports area. It hosts “Muni en las Plazas” activities."
+    },
+    "pt": {
+      "titulo": "Plaza Gutenberg",
+      "clase": "praça",
+      "resumen": "Praça da zona sul, reformada em 2025, com anfiteatro para atividades culturais, brinquedos infantis e área esportiva. Recebe atividades do «Muni en las Plazas»."
+    }
+  }
+}
