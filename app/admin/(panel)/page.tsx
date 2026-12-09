@@ -156,6 +156,11 @@ export default async function Tablero({ searchParams }: PageProps<"/admin">) {
               ? `${uso.conIA} con IA${uso.segundosConIA !== null ? ` (tardan unos ${uso.segundosConIA} s)` : ""}.${uso.modelo ? ` Modelo: ${uso.modelo}.` : ""}`
               : "Nadie usó el planificador esta semana."} />
         )}
+        {uso && (
+          <Dato icono="estrella" tono={uso.opiniones >= 5 && uso.utiles / uso.opiniones < 0.5 ? "ambar" : "azul"} etiqueta="¿Les sirvió la visita? (30 días)"
+            valor={uso.opiniones ? `${Math.round((uso.utiles / uso.opiniones) * 100)} %` : "—"}
+            detalle={`${uso.opiniones ? `${uso.utiles} de ${uso.opiniones} respuestas dijeron que sí.` : "Todavía nadie respondió."} ${uso.compartidas === 1 ? "1 visita compartida" : `${uso.compartidas} visitas compartidas`} por enlace.`} />
+        )}
       </dl>
 
       <div className="adm-grilla">

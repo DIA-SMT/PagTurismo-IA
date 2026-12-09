@@ -130,6 +130,59 @@ export const abreEseDia = (x: Pick<ItemCatalogo, "dias" | "cierraLunes">, fecha:
   return !(x.cierraLunes && d === 1) && (!x.dias || x.dias.includes(d));
 };
 
+type Rango = [number, number];
+/** Las horas de cada momento del día (como `momentoDeHora`). */
+const VENTANA: Record<Momento, Rango> = { manana: [9, 12], mediodia: [12, 15], tarde: [15, 19], noche: [19, 24] };
+const aHoras = (h: string, m?: string) => Number(h) + (m ? Number(m) / 60 : 0);
+const RANGO = /(\d{1,2})(?:[:.](\d{2}))?\s*(?:h|hs|horas)?\s+a\s+(\d{1,2})(?:[:.](\d{2}))?/g;
+const PUNTO = /\b(\d{1,2})[:.](\d{2})\b|a las\s+(\d{1,2})(?:[:.](\d{2}))?\b/g;
+
+/**
+ * Las horas en que abre (rangos) o sale (horas sueltas: «Salida a las 09:30») un día dado, leídas del horario
+ * escrito a mano: «Martes a viernes: 9 a 13 h y de 16 a 20 h · Sábado y domingo: 9 a 20 h». Lo que pasa la
+ * medianoche («7.00 a 01.00») se cuenta hasta las 25. Undefined si no dice horas (o si es un horario de verano y la
+ * fecha no es de enero o febrero): no se sabe. Rangos y horas vacíos: ese día no abre.
+ */
+export function horasDelHorario(texto: string | undefined, fecha: string): { rangos: Rango[]; puntos: number[] } | undefined {
+  if (!texto) return undefined;
+  const t = sinTildes(texto);
+  if (/horarios? de verano|enero y febrero/.test(t) && Number(fecha.slice(5, 7)) > 2) return undefined;
+  const dia = diaDeLaSemana(fecha);
+  const nombraDias = new RegExp(`${UN_DIA}|fines? de semana|todos los dias`);
+  const rangos: Rango[] = [];
+  const puntos: number[] = [];
+  let heredados: number[] | undefined;
+  let dijoHoras = false;
+  // Cada tramo («Martes a viernes: …», «Sábado y domingo: …») con sus días; sin días, los del tramo anterior.
+  // Se parte antes de sacar las tildes: el «·» que separa los tramos cuenta como diacrítico y se perdería.
+  for (const tramo of texto.split(/[·•;|\n]|\.\s+(?=\p{L})/u).map(sinTildes)) {
+    if (nombraDias.test(tramo)) heredados = diasDelHorario(tramo);
+    const esteDia = !heredados || heredados.includes(dia);
+    const resto = tramo.replace(RANGO, (_, h1: string, m1: string, h2: string, m2: string) => {
+      const desde = aHoras(h1, m1);
+      let hasta = aHoras(h2, m2);
+      if (hasta <= desde) hasta += 24;
+      dijoHoras = true;
+      if (esteDia) rangos.push([desde, hasta]);
+      return " ";
+    });
+    for (const m of resto.matchAll(PUNTO)) {
+      dijoHoras = true;
+      if (esteDia) puntos.push(m[3] ? aHoras(m[3], m[4]) : aHoras(m[1], m[2]));
+    }
+  }
+  return dijoHoras ? { rangos, puntos } : undefined;
+}
+
+/** ¿Está abierto (al menos una hora) o sale en ese momento del día? Sin horas en el horario, sí. */
+export function abiertoEn(texto: string | undefined, fecha: string, momento: Momento): boolean {
+  const h = horasDelHorario(texto, fecha);
+  if (!h) return true;
+  const [a, b] = VENTANA[momento];
+  return h.rangos.some(([x, y]) => Math.min(b, y) - Math.max(a, x) >= 1)
+    || h.puntos.some((p) => momentoDeHora(`${String(Math.floor(p)).padStart(2, "0")}:00`) === momento);
+}
+
 export function sumarDias(dia: string, n: number): string {
   const [a, m, d] = dia.split("-").map(Number);
   return new Date(Date.UTC(a, m - 1, d) + n * 86_400_000).toISOString().slice(0, 10);
@@ -170,6 +223,8 @@ export type ItemCatalogo = {
   dias?: number[];
   /** Plazas, parques, caminatas, escapadas: con lluvia se evitan y con calor fuerte, mejor temprano o a la noche. */
   aireLibre?: boolean;
+  /** El horario tal como está escrito (para saber si abre en ese momento del día y avisarlo). */
+  horario?: string;
 };
 
 /** Salida del Bus Turístico con su cupo (lib/buses/migue.ts). */
@@ -268,13 +323,14 @@ export function armarCatalogo(f: FuentesCatalogo, pedido: PedidoPlan): ItemCatal
     tipo: "lugar" as const, titulo: l.titulo, url: rutas.lugar(l.slug), temas: l.categorias, imperdible: l.imperdible, gratis: l.costo?.modalidad === "gratis", coordenadas: l.coordenadas,
     // Para comer, por su tipo o su tema (no por el nombre: «Ex Mercado de Abasto» es un edificio histórico).
     zona: l.zona ? limpio(l.zona, 60) : undefined, comida: esParaComer(l.clase) || l.categorias.includes("sabores-tucumanos"), dias: diasDelHorario(l.horario?.texto),
-    aireLibre: afuera.has(l.slug) || undefined,
+    aireLibre: afuera.has(l.slug) || undefined, horario: l.horario?.texto ? limpio(l.horario.texto, 160) : undefined,
     cierraLunes: /museo/i.test(l.clase) || undefined,
     texto: unir([limpio(l.resumen), l.zona && `zona ${limpio(l.zona, 60)}`, l.horario?.texto && `horario ${limpio(l.horario.texto, 90)}${l.horario.confirmado ? "" : " (a confirmar)"}`, l.duracion && `visita ${limpio(l.duracion, 40)}`, costoTexto(l.costo), l.accesibilidad && `accesibilidad: ${limpio(l.accesibilidad, 90)}`]),
   })));
   agregar("x", f.experiencias.map((x) => ({
     tipo: "experiencia" as const, titulo: x.titulo, url: rutas.experiencia(x.slug), temas: x.categorias, gratis: x.costo?.modalidad === "gratis", coordenadas: primerLugar(x.lugares ?? []),
     zona: x.puntoEncuentro ? limpio(x.puntoEncuentro, 60) : undefined, comida: x.categorias.includes("sabores-tucumanos") || undefined, dias: diasDelHorario(x.horario?.texto),
+    horario: x.horario?.texto ? limpio(x.horario.texto, 160) : undefined,
     aireLibre: x.modalidad === "a-pie" || x.modalidad === "bicicleta" || x.categorias.includes("parques-y-aire-libre") || afuera.has(x.lugares?.[0] ?? "") || undefined,
     texto: unir([limpio(x.resumen), x.modalidad, x.guiada && "guiada", x.duracion && `dura ${limpio(x.duracion, 40)}`, x.horario?.texto && `horario ${limpio(x.horario.texto, 90)}`, costoTexto(x.costo)]),
   })));
@@ -333,6 +389,8 @@ export type ActividadPlan = {
   hora?: string;
   coordenadas?: Coordenadas;
   aireLibre?: boolean;
+  /** Si quedó en un momento en que, según su horario, está cerrado: ese horario, para avisarlo. */
+  fueraDeHorario?: string;
 };
 /** `clima`: el pronóstico de ese día al armar la visita (hasta 16 días adelante). */
 export type DiaPlan = { fecha: string; titulo: string; actividades: ActividadPlan[]; clima?: PronosticoDia };
@@ -475,7 +533,9 @@ export function validarRespuesta(texto: string | null, pedido: PedidoPlan, catal
         // Una comida con un sabor lleva el título del modelo (plato + zona) si nombra ese plato; si no, el del sabor.
         const tituloComida = item.tipo === "sabor" ? delModelo(act.titulo, 90) : "";
         const titulo = tituloComida && nombraElPlato(tituloComida, item.titulo) ? tituloComida : item.titulo;
-        actividades.push({ momento: item.hora ? momentoDeHora(item.hora) : momento, titulo, detalle, url: item.url, tipo: item.tipo, hora: item.hora, coordenadas: item.coordenadas, aireLibre: item.aireLibre });
+        const cuando = item.hora ? momentoDeHora(item.hora) : momento;
+        const fueraDeHorario = !item.dia && !abiertoEn(item.horario, fecha, cuando) ? item.horario : undefined;
+        actividades.push({ momento: cuando, titulo, detalle, url: item.url, tipo: item.tipo, hora: item.hora, coordenadas: item.coordenadas, aireLibre: item.aireLibre, fueraDeHorario });
       } else if (!ref && libres < 1 && delModelo(act.titulo, 90)) {
         libres++;
         actividades.push({ momento, titulo: delModelo(act.titulo, 90), detalle });
@@ -606,13 +666,13 @@ export function planSinIA(pedido: PedidoPlan, catalogo: ItemCatalogo[], pronosti
         // Una feria al aire libre no, si llueve.
         const feria = delDia.find((y) => y.comida && !esDelBus(y) && !usados.has(y.id) && (!y.hora || momentoDeHora(y.hora) === "mediodia") && !(alerta === "lluvia" && y.aireLibre));
         const puntosComida = (y: ItemCatalogo) => (mismaZona(y.zona, zona) ? 3 : 0) + (y.temas.includes("sabores-tucumanos") ? 2 : 0) - (esParaUnaPausa(y) ? 3 : 0);
-        const lugar = feria ?? paraComer.filter((y) => !usados.has(y.id) && abreEseDia(y, fecha)).sort((a, b) => puntosComida(b) - puntosComida(a))[0];
+        const lugar = feria ?? paraComer.filter((y) => !usados.has(y.id) && abreEseDia(y, fecha) && abiertoEn(y.horario, fecha, m)).sort((a, b) => puntosComida(b) - puntosComida(a))[0];
         if (lugar) { poner(lugar, m, resumenDe(lugar)); continue; }
         const s = sabores.find((y) => !usados.has(y.id));
         if (s) poner(s, m, zona ? `${resumenDe(s)} ${CERCA[pedido.idioma].replace("{zona}", zona)}` : resumenDe(s));
         continue;
       }
-      const x = libres.find((y) => !usados.has(y.id) && !y.comida && !otroBus(y) && abreEseDia(y, fecha) && vaConElClima(y, alerta, m));
+      const x = libres.find((y) => !usados.has(y.id) && !y.comida && !otroBus(y) && abreEseDia(y, fecha) && abiertoEn(y.horario, fecha, m) && vaConElClima(y, alerta, m));
       if (x) poner(x, m, resumenDe(x));
     }
     actividades.sort((a, b) => MOMENTOS.indexOf(a.momento) - MOMENTOS.indexOf(b.momento));
@@ -636,6 +696,7 @@ export function alternativa(
   const paraComer = o.momento === "mediodia";
   const opciones = catalogo
     .filter((y) => !fuera.has(y.url) && y.tipo !== "escapada" && !esDelBus(y) && abreEseDia(y, o.fecha) && vaConElClima(y, o.alerta, o.momento))
+    .filter((y) => y.dia || abiertoEn(y.horario, o.fecha, o.momento))
     .filter((y) => (y.dia ? y.dia === o.fecha && momentoDeHora(y.hora) === o.momento : true))
     .filter((y) => (paraComer ? y.comida || y.tipo === "sabor" : !y.comida && y.tipo !== "sabor"))
     .sort((a, b) => puntaje(b) - puntaje(a) || (paraComer ? Number(esParaUnaPausa(a)) - Number(esParaUnaPausa(b)) : 0));

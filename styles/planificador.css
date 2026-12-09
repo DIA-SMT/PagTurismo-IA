@@ -167,3 +167,22 @@
 .planificador__alojarse li .planificador__base-elegida, .planificador__base-elegida { display: inline-flex; align-items: center; gap: 6px; color: var(--c-tono-verde-texto); font-size: var(--fs-sm); font-weight: var(--fw-fuerte); }
 @media print { .planificador__base { display: none; } }
 @media print { .planificador__ver-mapa, .planificador__mapa, .planificador__acciones-actividad { display: none; } }
+
+/* Aviso de horario, quitar, sumar y deshacer */
+.planificador__fuera-horario { display: flex; gap: 6px; align-items: flex-start; margin: var(--sp-2) 0 0; padding: var(--sp-2) var(--sp-3); border-radius: var(--r-md); background: var(--c-estado-aviso-fondo); color: var(--c-estado-aviso-texto); font-size: var(--fs-sm); font-weight: var(--fw-fuerte); }
+.planificador__fuera-horario svg { flex: none; margin-top: 3px; }
+.planificador__quitar { color: var(--c-ink-soft); }
+.planificador__sumar { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; margin: var(--sp-3) 0 0; color: var(--c-ink-soft); font-size: var(--fs-sm); }
+.planificador__deshacer { position: sticky; bottom: var(--sp-3); z-index: 5; display: flex; flex-wrap: wrap; gap: var(--sp-3); align-items: center; justify-content: space-between; margin: var(--sp-4) 0 0; padding: var(--sp-3) var(--sp-4); border-radius: var(--r-lg); background: var(--c-ink); color: var(--c-blanco); box-shadow: 0 8px 24px rgb(0 0 0 / 0.18); font-size: var(--fs-sm); }
+.planificador__deshacer button { display: inline-flex; gap: 6px; align-items: center; min-height: 2.5rem; padding: 0.35rem 0.9rem; border: 1px solid currentColor; border-radius: var(--r-full); background: none; color: inherit; font: inherit; font-weight: var(--fw-fuerte); cursor: pointer; }
+.planificador__deshacer button:focus-visible { outline: 3px solid var(--c-amarillo-400, #ffd24d); outline-offset: 2px; }
+
+/* ¿Te sirvió?, el enlace y la visita compartida */
+.planificador__opinion { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; margin: var(--sp-5, 2rem) 0 0; padding: var(--sp-3) var(--sp-4); border: 1px solid var(--c-borde-objeto); border-radius: var(--r-lg); background: var(--c-blanco); }
+.planificador__opinion p { display: inline-flex; gap: 6px; align-items: center; margin: 0 var(--sp-2) 0 0; font-weight: var(--fw-fuerte); }
+.planificador__opinion p svg { color: var(--c-tono-verde-texto); }
+.planificador__enlace { display: grid; gap: var(--sp-1); margin: var(--sp-3) 0 0; max-width: 36rem; font-size: var(--fs-sm); font-weight: var(--fw-fuerte); }
+.planificador__enlace input { width: 100%; min-height: 2.75rem; padding: 0.4rem 0.75rem; border: 1px solid var(--c-borde-campo); border-radius: var(--r-md); background: var(--c-fondo-alt); color: var(--c-ink); font: inherit; font-weight: 400; }
+.planificador__aviso--compartida { flex-wrap: wrap; align-items: center; }
+.planificador__aviso--compartida .planificador__cambiar { margin-left: auto; }
+@media print { .planificador__sumar, .planificador__deshacer, .planificador__opinion, .planificador__enlace { display: none; } }

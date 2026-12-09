@@ -10,7 +10,8 @@ import { LOCALE, localizarRuta, type Idioma } from "@/lib/i18n/config";
 import type { comun } from "@/lib/i18n/textos/comun";
 import type { planificador } from "@/lib/i18n/textos/planificador";
 import { alertaDelDia } from "@/lib/clima";
-import type { ActividadPlan, Compania, DiaPlan, Plan, Ritmo } from "@/lib/planificador";
+import type { ActividadPlan, Compania, DiaPlan, Momento, Plan, Ritmo } from "@/lib/planificador";
+import { calendarioDeLaVisita } from "@/lib/planificador-calendario";
 import {
   LEJOS_METROS, distanciaTexto, duracionTexto, paradasDelDia, textoDePuntos, type Base, type Parada, type Punto, type RecorridoAPie,
 } from "@/lib/recorrido-a-pie";
@@ -27,6 +28,10 @@ const ICONO_TIPO: Record<string, string> = {
   lugar: "ubicacion", experiencia: "estrella", recorrido: "caminata", sabor: "plato", escapada: "brujula", evento: "calendario", bus: "bus-linea",
 };
 const GUARDADO = "turismo-plan-visita";
+const ORDEN_MOMENTOS: Momento[] = ["manana", "mediodia", "tarde", "noche"];
+/** Un día con muchas actividades ya no ofrece sumar más. */
+const MAX_POR_DIA = 6;
+type Opinion = "si" | "no";
 /** Espacios especiales de Intl (cambian según el motor): se pasan a espacios comunes. */
 const ESPACIOS = new RegExp(`[${String.fromCharCode(0xa0, 0x2009, 0x202f)}]`, "g");
 
@@ -87,8 +92,12 @@ function DiaEnMapa({ dia, n, t, recorrido }: { dia: DiaPlan; n: number; t: Texto
  * Planificador de la visita (Planificá tu visita): una pregunta por vez en una tarjeta compacta y el
  * itinerario que devuelve /api/planifica/itinerario. El último plan queda en este navegador.
  */
-export function PlanificadorVisita({ t, cielo, alojamientos = [], temas, hoy }: {
+export function PlanificadorVisita({ t, cielo, alojamientos = [], temas, hoy, compartida = null, pidioCompartida = false }: {
   t: Textos; cielo: Cielo; alojamientos?: AlojamientoParaElegir[]; temas: { id: string; titulo: string }[]; hoy: string;
+  /** Una visita que le compartieron por enlace (/planifica?visita=…), si existe y no venció. */
+  compartida?: Plan | null;
+  /** Vino con un enlace de visita compartida (aunque ya no exista). */
+  pidioCompartida?: boolean;
 }) {
   const idioma = useIdioma();
   const id = useId();
@@ -114,6 +123,14 @@ export function PlanificadorVisita({ t, cielo, alojamientos = [], temas, hoy }: 
   // El camino a pie de cada día, por sus paradas (si cambia una actividad, cambia la clave y se vuelve a pedir).
   const [caminos, setCaminos] = useState<Record<string, RecorridoAPie | null>>({});
   const pedidos = useRef(new Set<string>());
+  // Para «Deshacer»: la visita como estaba antes del último cambio (quitar, sumar u otra opción).
+  const [anterior, setAnterior] = useState<Plan | null>(null);
+  const [ultimoCambio, setUltimoCambio] = useState("");
+  const [opinion, setOpinion] = useState<Opinion | null>(null);
+  const [enlace, setEnlace] = useState("");
+  const [creandoEnlace, setCreandoEnlace] = useState(false);
+  const [esCompartida, setEsCompartida] = useState(false);
+  const [vencida, setVencida] = useState(false);
   const [puedeCompartir, setPuedeCompartir] = useState(false);
   const [origen, setOrigen] = useState("");
   useEffect(() => {
@@ -128,16 +145,28 @@ export function PlanificadorVisita({ t, cielo, alojamientos = [], temas, hoy }: 
   }, [estado, t.armandoPasos.length]);
 
   // Si ya había armado una visita en este navegador, se la mostramos.
+  // Si le compartieron una visita, se ve esa (lo que cambie queda en este navegador, como la propia).
   useEffect(() => {
+    if (compartida) {
+      const llegada = compartida.dias[0].fecha < hoy ? hoy : compartida.dias[0].fecha;
+      const dias = compartida.dias.filter((d) => d.fecha >= llegada).length || 1;
+      setPlan(compartida);
+      setR((x) => ({ ...x, primeraVez: x.primeraVez ?? true, llegada, dias }));
+      setEsCompartida(true);
+      setEstado("plan");
+      return;
+    }
+    if (pidioCompartida) setVencida(true);
     try {
-      const guardado = JSON.parse(localStorage.getItem(GUARDADO) ?? "null") as { plan: Plan; respuestas: Respuestas } | null;
+      const guardado = JSON.parse(localStorage.getItem(GUARDADO) ?? "null") as { plan: Plan; respuestas: Respuestas; opinion?: Opinion } | null;
       if (guardado?.plan?.dias?.length && guardado.plan.dias.at(-1)!.fecha >= hoy) {
         setPlan(guardado.plan);
         setR({ ...guardado.respuestas, llegada: guardado.respuestas.llegada < hoy ? hoy : guardado.respuestas.llegada });
+        setOpinion(guardado.opinion ?? null);
         setEstado("plan");
       }
     } catch { /* sin almacenamiento: no pasa nada */ }
-  }, [hoy]);
+  }, [hoy, compartida, pidioCompartida]);
 
   useEffect(() => {
     if (estado === "plan") titulo.current?.focus();
@@ -173,9 +202,119 @@ export function PlanificadorVisita({ t, cielo, alojamientos = [], temas, hoy }: 
   const alternarInteres = (tema: string) =>
     cambiar({ intereses: r.intereses.includes(tema) ? r.intereses.filter((x) => x !== tema) : [...r.intereses, tema] });
 
-  const guardar = (nuevo: Plan, respuestas = r) => {
+  const guardar = (nuevo: Plan, respuestas = r, opino = opinion) => {
     setPlan(nuevo);
-    try { localStorage.setItem(GUARDADO, JSON.stringify({ plan: nuevo, respuestas })); } catch { /* sin almacenamiento */ }
+    setEnlace("");
+    try { localStorage.setItem(GUARDADO, JSON.stringify({ plan: nuevo, respuestas, opinion: opino ?? undefined })); } catch { /* sin almacenamiento */ }
+  };
+
+  /** Un cambio que la persona puede deshacer: quitar, sumar u otra opción. */
+  const editar = (nuevo: Plan, aviso: string) => {
+    if (plan) setAnterior(plan);
+    guardar(nuevo);
+    setAnuncio(aviso);
+    setUltimoCambio(aviso);
+  };
+  function deshacer() {
+    if (!anterior) return;
+    guardar(anterior);
+    setAnterior(null);
+    setAnuncio(t.deshecho);
+  }
+
+  function quitar(i: number, j: number) {
+    if (!plan) return;
+    const quitada = plan.dias[i].actividades[j];
+    const dias = plan.dias.map((d, k) => (k !== i ? d : { ...d, actividades: d.actividades.filter((_, m) => m !== j) }));
+    editar({ ...plan, dias }, formatear(t.quitada, { titulo: quitada.titulo }));
+  }
+
+  /** «Sumar algo» en un momento libre del día: lo mismo que «Otra opción», pero agrega en vez de reemplazar. */
+  async function sumar(i: number, momento: Momento) {
+    if (!plan || cambiando) return;
+    const dia = plan.dias[i];
+    setCambiando(`${i}-sumar-${momento}`);
+    setAnuncio("");
+    const enPlan = plan.dias.flatMap((d) => d.actividades.flatMap((a) => (a.url ? [a.url] : [])));
+    try {
+      const respuesta = await fetch("/api/planifica/alternativa", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...r, idioma, fecha: dia.fecha, momento, excluir: [...new Set([...enPlan, ...descartadas])], cerca: vecinosDe(dia, ORDEN_MOMENTOS.indexOf(momento)) }),
+      });
+      const datos = (await respuesta.json()) as { actividad?: ActividadPlan | null };
+      if (!respuesta.ok || !datos.actividad) { setAnuncio(t.sinSumar); return; }
+      const nueva = datos.actividad;
+      // Va después de lo que ya hay en ese momento o antes.
+      const orden = (a: ActividadPlan) => ORDEN_MOMENTOS.indexOf(a.momento);
+      const k = dia.actividades.filter((a) => orden(a) <= orden(nueva)).length;
+      const actividades = [...dia.actividades.slice(0, k), nueva, ...dia.actividades.slice(k)];
+      editar({ ...plan, dias: plan.dias.map((d, m) => (m !== i ? d : { ...d, actividades })) }, formatear(t.sumada, { titulo: nueva.titulo }));
+    } catch {
+      setAnuncio(t.errores.red);
+    } finally {
+      setCambiando(null);
+    }
+  }
+
+  /** Dónde se está cerca de un momento del día (para que lo que se suma no quede lejos), si hay algo con ubicación. */
+  const vecinosDe = (d: DiaPlan, orden: number): Punto[] => {
+    const antes = d.actividades.filter((a) => ORDEN_MOMENTOS.indexOf(a.momento) <= orden).reverse().find((a) => a.coordenadas)?.coordenadas;
+    const despues = d.actividades.find((a) => ORDEN_MOMENTOS.indexOf(a.momento) > orden && a.coordenadas)?.coordenadas;
+    return [antes, despues].filter((p): p is Punto => !!p).map((p) => ({ lat: p.lat, lng: p.lng }));
+  };
+
+  /** La visita al calendario: un .ics que arma el navegador (no pasa por el servidor). */
+  function descargarCalendario() {
+    if (!plan) return;
+    const ics = calendarioDeLaVisita(plan, { enSitio: (url) => enSitio(url, idioma, window.location.origin), horaAprox: t.horaAprox });
+    const url = URL.createObjectURL(new Blob([ics], { type: "text/calendar;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${t.calendarioArchivo}.ics`;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function opinar(util: boolean) {
+    if (!plan || opinion) return;
+    const valor: Opinion = util ? "si" : "no";
+    setOpinion(valor);
+    guardar(plan, r, valor);
+    fetch("/api/planifica/opinion", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ util, conIA: plan.conIA, idioma }),
+    }).catch(() => { /* si no llega, no molesta */ });
+  }
+
+  /** El enlace a la visita completa: se guarda en el servidor (la misma visita, el mismo enlace) y se copia. */
+  async function copiarEnlace() {
+    if (!plan || creandoEnlace) return;
+    setCreandoEnlace(true);
+    setAnuncio("");
+    try {
+      const respuesta = await fetch("/api/planifica/compartir", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ plan }),
+      });
+      const datos = (await respuesta.json()) as { id?: string };
+      if (!respuesta.ok || !datos.id) { setAnuncio(t.enlace.error); return; }
+      const url = `${window.location.origin}${localizarRuta(`/planifica?visita=${datos.id}`, idioma)}`;
+      setEnlace(url);
+      try { await navigator.clipboard.writeText(url); setAnuncio(t.enlace.copiado); } catch { setAnuncio(t.enlace.etiqueta); }
+    } catch {
+      setAnuncio(t.enlace.error);
+    } finally {
+      setCreandoEnlace(false);
+    }
+  }
+
+  /** Arma una visita propia: si venía de un enlace compartido, el enlace se saca de la dirección. */
+  const dejarLaCompartida = () => {
+    if (!esCompartida && !vencida) return;
+    setEsCompartida(false);
+    setVencida(false);
+    window.history.replaceState(null, "", window.location.pathname);
   };
 
   /** «Otra opción» para una actividad: se pide al servidor (sin IA, al instante) y se reemplaza en el plan. */
@@ -198,8 +337,7 @@ export function PlanificadorVisita({ t, cielo, alojamientos = [], temas, hoy }: 
       const nueva = datos.actividad;
       if (actual.url) setDescartadas((x) => [...x, actual.url!]);
       const dias = plan.dias.map((d, k) => (k !== i ? d : { ...d, actividades: d.actividades.map((a, m) => (m === j ? nueva : a)) }));
-      guardar({ ...plan, dias });
-      setAnuncio(formatear(t.cambiada, { antes: actual.titulo, ahora: nueva.titulo }));
+      editar({ ...plan, dias }, formatear(t.cambiada, { antes: actual.titulo, ahora: nueva.titulo }));
     } catch {
       setAnuncio(t.errores.red);
     } finally {
@@ -238,7 +376,10 @@ export function PlanificadorVisita({ t, cielo, alojamientos = [], temas, hoy }: 
       }
       setDescartadas([]);
       setMapas(new Set());
-      guardar(datos.plan);
+      setAnterior(null);
+      setOpinion(null);
+      dejarLaCompartida();
+      guardar(datos.plan, r, null);
       setEstado("plan");
     } catch {
       setError(t.errores.red);
@@ -317,11 +458,33 @@ export function PlanificadorVisita({ t, cielo, alojamientos = [], temas, hoy }: 
                 <Icono nombre="compartir" tamano={18} /> {t.compartir}
               </button>
             )}
+            <button type="button" className="boton boton--claro" onClick={copiarEnlace} disabled={creandoEnlace} aria-describedby={enlace ? `${id}-enlace` : undefined}>
+              <Icono nombre="copiar" tamano={18} /> {creandoEnlace ? t.enlace.creando : t.enlace.boton}
+            </button>
+            <button type="button" className="boton boton--claro" onClick={descargarCalendario} aria-describedby={`${id}-calendario`}>
+              <Icono nombre="calendario" tamano={18} /> {t.calendario}
+            </button>
+            <span id={`${id}-calendario`} hidden>{t.calendarioAyuda}</span>
             <button type="button" className="boton boton--claro" onClick={() => window.print()}>
               <Icono nombre="descarga" tamano={18} /> {t.imprimir}
             </button>
           </div>
         </div>
+        {enlace && (
+          <p className="planificador__enlace">
+            <label htmlFor={`${id}-enlace`}>{t.enlace.etiqueta}</label>
+            <input id={`${id}-enlace`} type="url" readOnly value={enlace} onFocus={(e) => e.currentTarget.select()} />
+          </p>
+        )}
+        {vencida && <p className="planificador__aviso planificador__aviso--sin-ia" role="status"><Icono nombre="info" tamano={18} /> {t.enlace.vencida}</p>}
+        {esCompartida && (
+          <p className="planificador__aviso planificador__aviso--compartida">
+            <Icono nombre="compartir" tamano={18} /> {t.enlace.compartida}
+            <button type="button" className="planificador__cambiar" onClick={() => { dejarLaCompartida(); setEstado("formulario"); setPaso(0); }}>
+              <Icono nombre="chispas" tamano={14} /> {t.enlace.armarMia}
+            </button>
+          </p>
+        )}
         <p className={`planificador__aviso${plan.conIA ? "" : " planificador__aviso--sin-ia"}`}>
           <Icono nombre={plan.conIA ? "chispas" : "info"} tamano={18} /> {plan.conIA ? t.conIA : t.sinIA}
         </p>
@@ -393,6 +556,9 @@ export function PlanificadorVisita({ t, cielo, alojamientos = [], temas, hoy }: 
                           {a.url ? <Link href={a.url}>{a.titulo}</Link> : a.titulo}
                         </strong>
                         {a.detalle && <p>{a.detalle}</p>}
+                        {a.fueraDeHorario && (
+                          <p className="planificador__fuera-horario"><Icono nombre="reloj" tamano={14} /> {formatear(t.fueraDeHorario, { horario: a.fueraDeHorario })}</p>
+                        )}
                         <div className="planificador__acciones-actividad">
                           {a.tipo === "bus" && a.url && (
                             <Link className="planificador__reservar" href={a.url}><Icono nombre="ticket" tamano={16} /> {t.reservarBus}</Link>
@@ -409,6 +575,10 @@ export function PlanificadorVisita({ t, cielo, alojamientos = [], temas, hoy }: 
                               <Icono nombre="ubicacion" tamano={14} /> {cambiando === `${i}-${j}-cerca` ? t.cambiando : t.masCerca}
                             </button>
                           )}
+                          <button type="button" className="planificador__cambiar planificador__quitar" onClick={() => quitar(i, j)}
+                            disabled={cambiando !== null} aria-label={formatear(t.quitarDe, { titulo: a.titulo })}>
+                            <Icono nombre="cerrar" tamano={14} /> {t.quitar}
+                          </button>
                         </div>
                       </div>
                     </li>
@@ -418,13 +588,42 @@ export function PlanificadorVisita({ t, cielo, alojamientos = [], temas, hoy }: 
               ) : (
                 <p className="planificador__libre">{t.sinActividades}</p>
               )}
+              {d.actividades.length < MAX_POR_DIA && d.fecha >= hoy && (
+                <div className="planificador__sumar">
+                  <span>{t.sumarTitulo}</span>
+                  {ORDEN_MOMENTOS.filter((m) => !d.actividades.some((a) => a.momento === m)).map((m) => (
+                    <button key={m} type="button" className="planificador__cambiar" onClick={() => sumar(i, m)} disabled={cambiando !== null}
+                      aria-label={formatear(t.sumarDe, { momento: t.momentos[m], n: i + 1 })}>
+                      <Icono nombre="mas" tamano={14} /> {cambiando === `${i}-sumar-${m}` ? t.cambiando : t.momentos[m]}
+                    </button>
+                  ))}
+                </div>
+              )}
               {vuelta(recorridos[i])}
             </li>
           ))}
         </ol>
 
         <p className="visualmente-oculto" aria-live="polite">{anuncio}</p>
-        {anuncio && (anuncio === t.sinOtra || anuncio === t.sinCerca) && <p className="planificador__libre" aria-hidden="true">{anuncio}</p>}
+        {anuncio && [t.sinOtra, t.sinCerca, t.sinSumar, t.enlace.error].includes(anuncio) && <p className="planificador__libre" aria-hidden="true">{anuncio}</p>}
+        {anterior && (
+          <div className="planificador__deshacer">
+            <span aria-hidden="true">{ultimoCambio}</span>
+            <button type="button" onClick={deshacer}><Icono nombre="flecha-izq" tamano={16} /> {t.deshacer}</button>
+          </div>
+        )}
+
+        <div className="planificador__opinion" role="group" aria-labelledby={`${id}-opinion`}>
+          {opinion ? (
+            <p role="status"><Icono nombre="check" tamano={18} /> {t.opinion.gracias}</p>
+          ) : (
+            <>
+              <p id={`${id}-opinion`}>{t.opinion.pregunta}</p>
+              <button type="button" className="planificador__opcion" onClick={() => opinar(true)}>{t.opinion.si}</button>
+              <button type="button" className="planificador__opcion" onClick={() => opinar(false)}>{t.opinion.no}</button>
+            </>
+          )}
+        </div>
 
         {plan.consejos.length > 0 && (
           <div className="planificador__consejos">
@@ -476,6 +675,7 @@ export function PlanificadorVisita({ t, cielo, alojamientos = [], temas, hoy }: 
         <p className="kicker">{t.kicker}</p>
         <h2 id={`${id}-titulo`}>{t.titulo}</h2>
         <p>{t.bajada}</p>
+        {vencida && <p className="planificador__aviso planificador__aviso--sin-ia" role="status"><Icono nombre="info" tamano={18} /> {t.enlace.vencida}</p>}
       </div>
 
       <form className="planificador__paso" onSubmit={armar} aria-busy={estado === "cargando"}>
