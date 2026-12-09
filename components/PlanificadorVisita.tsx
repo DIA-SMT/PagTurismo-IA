@@ -435,6 +435,8 @@ export function PlanificadorVisita({ t, cielo, alojamientos = [], temas, hoy, co
     };
     // Como en el mapa: la primera parada en verde y la última en azul oscuro (el alojamiento no cuenta).
     const marcaDe = (p: Parada, total: number) => (total < 2 ? "" : p.numero === 1 ? " planificador__numero--inicio" : p.numero === total ? " planificador__numero--fin" : "");
+    /** Los momentos del día que no tienen nada (para «Sumar algo»). */
+    const libres = (d: DiaPlan) => ORDEN_MOMENTOS.filter((m) => !d.actividades.some((a) => a.momento === m));
     const alternarMapa = (fecha: string) => setMapas((x) => { const y = new Set(x); if (y.has(fecha)) y.delete(fecha); else y.add(fecha); return y; });
     return (
       <section className="planificador planificador--plan" aria-labelledby={`${id}-plan`}>
@@ -588,10 +590,10 @@ export function PlanificadorVisita({ t, cielo, alojamientos = [], temas, hoy, co
               ) : (
                 <p className="planificador__libre">{t.sinActividades}</p>
               )}
-              {d.actividades.length < MAX_POR_DIA && d.fecha >= hoy && (
+              {d.actividades.length < MAX_POR_DIA && d.fecha >= hoy && libres(d).length > 0 && (
                 <div className="planificador__sumar">
                   <span>{t.sumarTitulo}</span>
-                  {ORDEN_MOMENTOS.filter((m) => !d.actividades.some((a) => a.momento === m)).map((m) => (
+                  {libres(d).map((m) => (
                     <button key={m} type="button" className="planificador__cambiar" onClick={() => sumar(i, m)} disabled={cambiando !== null}
                       aria-label={formatear(t.sumarDe, { momento: t.momentos[m], n: i + 1 })}>
                       <Icono nombre="mas" tamano={14} /> {cambiando === `${i}-sumar-${m}` ? t.cambiando : t.momentos[m]}
