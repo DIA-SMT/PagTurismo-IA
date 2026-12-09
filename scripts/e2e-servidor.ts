@@ -75,6 +75,8 @@ const next = spawn(process.execPath, [path.join("node_modules", "next", "dist", 
     OPENROUTER_API_KEY: "",
     // Sin el mapa de la Municipalidad: el mapa muestra solo los lugares del portal y lo avisa.
     MAPA_SMT_API: "no",
+    // Sin el ruteo a pie de OSRM (un puerto cerrado: falla al instante); las pruebas simulan el recorrido.
+    RUTEO_A_PIE_URL: "http://127.0.0.1:9/route/v1/foot",
   },
 });
 const terminar = () => next.kill();

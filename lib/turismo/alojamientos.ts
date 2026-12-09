@@ -27,6 +27,36 @@ export type Alojamiento = {
 
 export type ArchivoAlojamientos = { fuente: string; url: string; relevado: string; alojamientos: Alojamiento[] };
 
+/** Un alojamiento sugerido en el planificador: lo justo para mostrarlo y la distancia a lo que se va a recorrer. */
+export type SugerenciaAlojamiento = { id: string; nombre: string; tipo: TipoAlojamiento; estrellas: number; direccion?: string; metros: number };
+
+type Punto = { lat: number; lng: number };
+
+/** Distancia en metros entre dos puntos (fórmula del semiverseno; sobra precisión para una ciudad). */
+export function distanciaMetros(a: Punto, b: Punto): number {
+  const rad = (g: number) => (g * Math.PI) / 180;
+  const h = Math.sin(rad(b.lat - a.lat) / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lng - a.lng) / 2) ** 2;
+  return 2 * 6_371_000 * Math.asin(Math.sqrt(h));
+}
+
+/**
+ * Los alojamientos habilitados más cerca de lo que se va a recorrer: el punto medio de las actividades con lugar
+ * (las que quedan a más de 10 km, como una escapada, no cuentan). Sin puntos, ninguno.
+ */
+export function alojamientosCerca(puntos: Punto[], lista: Alojamiento[], cantidad = 3): SugerenciaAlojamiento[] {
+  if (!puntos.length) return [];
+  const medio = (ps: Punto[]) => ({ lat: ps.reduce((s, p) => s + p.lat, 0) / ps.length, lng: ps.reduce((s, p) => s + p.lng, 0) / ps.length });
+  const inicial = medio(puntos);
+  const cerca = puntos.filter((p) => distanciaMetros(p, inicial) <= 10_000);
+  const centro = medio(cerca.length ? cerca : puntos);
+  return lista
+    .filter((a): a is Alojamiento & { coordenadas: Punto } => !!a.coordenadas)
+    .map((a) => ({ a, metros: distanciaMetros(centro, a.coordenadas) }))
+    .sort((x, y) => x.metros - y.metros)
+    .slice(0, cantidad)
+    .map(({ a, metros }) => ({ id: a.id, nombre: a.nombre, tipo: a.tipo, estrellas: a.estrellas, direccion: a.direccion, metros: Math.round(metros / 50) * 50 }));
+}
+
 const vacio = (v: unknown) => v === undefined || v === null || (typeof v === "string" && (!v.trim() || v.trim() === "null"));
 const texto = (v: unknown) => (vacio(v) ? undefined : String(v).replace(/­/g, "").replace(/\s+/g, " ").trim());
 

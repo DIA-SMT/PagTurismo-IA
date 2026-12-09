@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
-  armarCatalogo, armarPrompt, esParaComer, esTaller, leerPedido, nombraElPlato, pedirAlModelo, planSinIA, sinIds, validarRespuesta,
+  abreEseDia, alternativa, armarCatalogo, armarPrompt, diasDelHorario, esParaComer, esTaller, leerPedido, nombraElPlato, pedirAlModelo, planSinIA, sinIds, validarRespuesta,
   type FuentesCatalogo, type PedidoPlan,
 } from "../lib/planificador.ts";
 import type { OcurrenciaAgenda } from "../lib/cultura/agenda.ts";
@@ -315,5 +315,123 @@ describe("Planificador: sin IA, lo que se vio en producción", () => {
     const bus = planSinIA(pedido, armarCatalogo(fuentes, pedido)).dias[1].actividades.find((a) => a.tipo === "bus")!;
     assert.match(bus.detalle, /^A free guided ride around the city, leaving from Plaza Independencia\. Book your seat/);
     assert.doesNotMatch(bus.detalle, /lugares libres|\/bus-turistico/);
+  });
+});
+
+describe("Planificador: mapa, otra opción, bus y alojamientos", () => {
+  const conLugares: FuentesCatalogo = {
+    ...fuentes,
+    lugares: [
+      { ...comun, slug: "casa-historica", titulo: "Casa Histórica", resumen: "Donde se declaró la Independencia.", categorias: ["historia-y-patrimonio"], clase: "museo", costo, imperdible: true, zona: "Centro", coordenadas: { lat: -26.8329, lng: -65.2033 } },
+      { ...comun, slug: "catedral", titulo: "Catedral", resumen: "La iglesia mayor.", categorias: ["historia-y-patrimonio"], clase: "templo", costo, coordenadas: { lat: -26.8301, lng: -65.2045 } },
+      { ...comun, slug: "museo-folklorico", titulo: "Museo Folklórico", resumen: "Tradiciones.", categorias: ["historia-y-patrimonio"], clase: "museo", costo },
+      { ...comun, slug: "el-portal", titulo: "El Portal", resumen: "Comidas regionales.", categorias: ["sabores-tucumanos"], clase: "restaurante", costo, zona: "Centro" },
+    ] as never,
+    experiencias: [
+      { ...comun, slug: "a-pie", titulo: "Circuito a pie", resumen: "Casco histórico.", categorias: ["historia-y-patrimonio"], modalidad: "a-pie", guiada: true, lugares: ["sin-ficha", "catedral"], costo, accion: {} as never, salidas: [] },
+    ] as never,
+    agenda: [ocurrencia({ evento: "concierto", titulo: "Concierto en la Casa", inicio: "2026-11-24T20:00", rubros: ["musica"], lugarSlug: "casa-historica" })],
+    salidas: [{ id: 42, circuito: "historico", titulo: "Histórico", fecha: "2026-11-25", hora: "10:00:00", cupo: 20, reservadas: 5, punto: "Plaza Independencia" }],
+  };
+
+  it("las actividades traen dónde quedan: el lugar, el lugar de la experiencia o del evento", () => {
+    const catalogo = armarCatalogo(conLugares, pedidoBase());
+    const por = (titulo: string) => catalogo.find((x) => x.titulo === titulo)!;
+    assert.deepEqual(por("Casa Histórica").coordenadas, { lat: -26.8329, lng: -65.2033 });
+    assert.deepEqual(por("Circuito a pie").coordenadas, { lat: -26.8301, lng: -65.2045 }, "el primer lugar que tiene ficha con ubicación");
+    assert.deepEqual(por("Concierto en la Casa").coordenadas, { lat: -26.8329, lng: -65.2033 });
+    assert.equal(por("Museo Folklórico").coordenadas, undefined);
+    const plan = validarRespuesta(JSON.stringify({ dias: [{ actividades: [{ momento: "manana", ref: por("Catedral").id, titulo: "x", detalle: "y" }] }] }), pedidoBase(), catalogo)!;
+    assert.deepEqual(plan.dias[0].actividades[0].coordenadas, { lat: -26.8301, lng: -65.2045 });
+  });
+
+  it("la salida del bus abre esa salida en la página del bus", () => {
+    const bus = armarCatalogo(conLugares, pedidoBase()).find((x) => x.tipo === "bus")!;
+    assert.equal(bus.url, "/bus-turistico?salida=42");
+    assert.equal(bus.zona, "Plaza Independencia");
+  });
+
+  it("otra opción: lo que más coincide, sin repetir lo que está o se descartó", () => {
+    const pedido = pedidoBase({ intereses: ["historia-y-patrimonio"] });
+    const catalogo = armarCatalogo(conLugares, pedido);
+    const a = alternativa(pedido, catalogo, { fecha: "2026-11-24", momento: "tarde", excluir: ["/lugares/casa-historica"] })!;
+    assert.ok(a.url && a.url !== "/lugares/casa-historica");
+    assert.notEqual(a.tipo, "bus");
+    assert.notEqual(a.tipo, "sabor");
+    const b = alternativa(pedido, catalogo, { fecha: "2026-11-24", momento: "tarde", excluir: ["/lugares/casa-historica", a.url!] })!;
+    assert.notEqual(b.url, a.url);
+    // Al mediodía, algo para comer.
+    const comida = alternativa(pedido, catalogo, { fecha: "2026-11-24", momento: "mediodia", excluir: [] })!;
+    assert.ok(comida.tipo === "sabor" || comida.titulo === "El Portal", comida.titulo);
+    // Un evento solo en su día y su momento.
+    const noche = alternativa(pedidoBase({ intereses: ["agenda"] }), catalogo, { fecha: "2026-11-25", momento: "noche", excluir: [] });
+    assert.notEqual(noche?.titulo, "Concierto en la Casa");
+    // Si no queda nada, null.
+    const todo = catalogo.map((x) => x.url);
+    assert.equal(alternativa(pedido, catalogo, { fecha: "2026-11-24", momento: "tarde", excluir: todo }), null);
+  });
+
+  it("otra opción un lunes no propone un museo", () => {
+    const pedido = pedidoBase({ llegada: "2026-11-30", intereses: ["historia-y-patrimonio"] });
+    const catalogo = armarCatalogo(conLugares, pedido);
+    for (let i = 0, excluir: string[] = []; i < 5; i++) {
+      const a = alternativa(pedido, catalogo, { fecha: "2026-11-30", momento: "manana", excluir });
+      if (!a) break;
+      assert.ok(!["Casa Histórica", "Museo Folklórico"].includes(a.titulo), a.titulo);
+      excluir.push(a.url!);
+    }
+  });
+});
+
+describe("Planificador: qué modelo respondió", () => {
+  it("avisa el modelo que contestó (el de respaldo, si el primero ya no existe)", async () => {
+    const falso = (async (_url: string, init: RequestInit) => {
+      const { model } = JSON.parse(String(init.body));
+      return model === "viejo/modelo" ? new Response("no", { status: 404 }) : Response.json({ choices: [{ message: { content: "{}" } }] });
+    }) as unknown as typeof fetch;
+    let respondio = "";
+    await pedirAlModelo("hola", { fetch: falso, env: { OPENROUTER_API_KEY: "k", PLANIFICADOR_MODELO: "viejo/modelo" }, alResponder: (m) => { respondio = m; } });
+    assert.equal(respondio, "anthropic/claude-haiku-5.5");
+  });
+});
+
+describe("Planificador: los días que abre, leídos del horario", () => {
+  it("entiende días sueltos, rangos, fines de semana y cerrados", () => {
+    assert.deepEqual(diasDelHorario("Viernes a las 12"), [5]);
+    assert.deepEqual(diasDelHorario("Lunes a viernes de 8 a 13"), [1, 2, 3, 4, 5]);
+    assert.deepEqual(diasDelHorario("Martes a domingo de 9 a 13; lunes cerrado"), [0, 2, 3, 4, 5, 6]);
+    assert.deepEqual(diasDelHorario("Jueves, viernes y sábados a las 20:30"), [4, 5, 6]);
+    assert.deepEqual(diasDelHorario("Sábados de 10 a 13 y de 15 a 20"), [6]);
+    assert.deepEqual(diasDelHorario("Fines de semana y feriados"), [0, 6]);
+    assert.deepEqual(diasDelHorario("Cerrado lunes y martes"), [0, 3, 4, 5, 6]);
+    assert.deepEqual(diasDelHorario("De miércoles a domingo"), [0, 3, 4, 5, 6]);
+  });
+
+  it("sin días nombrados o todos los días: cualquier día", () => {
+    assert.equal(diasDelHorario("Todos los días de 8 a 20"), undefined);
+    assert.equal(diasDelHorario("De 9 a 18"), undefined);
+    assert.equal(diasDelHorario("Lunes a domingo"), undefined);
+    assert.equal(diasDelHorario(""), undefined);
+  });
+
+  it("la visita sin IA y otra opción no proponen algo que ese día no abre", () => {
+    assert.equal(abreEseDia({ dias: [5] }, "2026-12-11"), true, "viernes");
+    assert.equal(abreEseDia({ dias: [5] }, "2026-12-09"), false, "miércoles");
+    assert.equal(abreEseDia({ cierraLunes: true }, "2026-12-07"), false, "lunes");
+    const f: FuentesCatalogo = {
+      ...fuentes,
+      experiencias: [
+        { ...comun, slug: "ruta-empanada", titulo: "La Ruta de la Empanada", resumen: "Empanadas.", categorias: ["sabores-tucumanos", "historia-y-patrimonio"], modalidad: "a-pie", guiada: true, lugares: [], costo, accion: {} as never, salidas: [], horario: { texto: "Viernes a las 12", confirmado: false } },
+      ] as never,
+      agenda: [],
+      salidas: [],
+    };
+    // Miércoles 9/12: la ruta de los viernes no aparece.
+    const miercoles = pedidoBase({ llegada: "2026-12-09", dias: 1, intereses: ["sabores-tucumanos", "historia-y-patrimonio"] });
+    const catalogo = armarCatalogo(f, miercoles);
+    assert.ok(planSinIA(miercoles, catalogo).dias[0].actividades.every((a) => a.titulo !== "La Ruta de la Empanada"));
+    for (const momento of ["manana", "mediodia", "tarde"] as const) {
+      assert.notEqual(alternativa(miercoles, catalogo, { fecha: "2026-12-09", momento, excluir: [] })?.titulo, "La Ruta de la Empanada");
+    }
   });
 });
