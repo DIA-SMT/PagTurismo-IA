@@ -3,12 +3,15 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { Icono } from "./Iconos";
-import { MapaDelDia, enlaceComoLlegar, type PuntoDelDia } from "./MapaDelDia";
+import { MapaDelDia, enlaceComoLlegar } from "./MapaDelDia";
 import { Vinculo as Link, useIdioma } from "@/components/i18n/Idioma";
 import { formatear } from "@/lib/i18n/definir";
 import { LOCALE, localizarRuta, type Idioma } from "@/lib/i18n/config";
 import type { planificador } from "@/lib/i18n/textos/planificador";
 import type { ActividadPlan, Compania, DiaPlan, Plan, Ritmo } from "@/lib/planificador";
+import {
+  LEJOS_METROS, distanciaTexto, duracionTexto, paradasDelDia, textoDePuntos, type Parada, type RecorridoAPie,
+} from "@/lib/recorrido-a-pie";
 
 type Textos = (typeof planificador)["es"];
 
@@ -51,17 +54,20 @@ function textoParaCompartir(plan: Plan, t: Textos, idioma: Idioma, origen: strin
   return lineas.join("\n");
 }
 
-/** Un día en el mapa: las actividades con ubicación, en orden, y el enlace para ir caminando. */
-function DiaEnMapa({ dia, n, t }: { dia: DiaPlan; n: number; t: Textos }) {
-  const puntos = useMemo<PuntoDelDia[]>(
-    () => dia.actividades.flatMap((a) => (a.coordenadas ? [{ ...a.coordenadas, titulo: a.titulo }] : [])),
-    [dia.actividades],
-  );
-  if (!puntos.length) return <p className="planificador__libre">{t.sinUbicaciones}</p>;
-  const comoLlegar = enlaceComoLlegar(puntos);
+/** El recorrido de un día: sus paradas y, cuando llega del servidor, el camino a pie (null: no se pudo calcular). */
+type RecorridoDia = { paradas: Parada[]; clave: string; aPie?: RecorridoAPie | null };
+
+/** Un día en el mapa: las paradas numeradas, el camino por las calles y el enlace para ir caminando. */
+function DiaEnMapa({ dia, n, t, recorrido }: { dia: DiaPlan; n: number; t: Textos; recorrido: RecorridoDia }) {
+  const { paradas, aPie } = recorrido;
+  if (!paradas.length) return <p className="planificador__libre">{t.sinUbicaciones}</p>;
+  const sinUbicacion = dia.actividades.filter((_, j) => !paradas.some((p) => p.actividades.includes(j))).map((a) => a.titulo);
+  const comoLlegar = enlaceComoLlegar(paradas);
   return (
     <div className="planificador__mapa">
-      <MapaDelDia puntos={puntos} etiqueta={formatear(t.mapaDe, { n })} />
+      <MapaDelDia paradas={paradas} trazado={aPie?.trazado} etiqueta={formatear(t.mapaDe, { n })} />
+      {aPie === null && paradas.length > 1 && <p className="planificador__nota-mapa">{t.recorridoAprox}</p>}
+      {sinUbicacion.length > 0 && <p className="planificador__nota-mapa">{formatear(t.sinUbicacionAlgunas, { titulos: sinUbicacion.join(" · ") })}</p>}
       {comoLlegar && (
         <a className="enlace-flecha" href={comoLlegar} target="_blank" rel="noopener noreferrer">
           <Icono nombre="caminata" tamano={16} /> {t.comoLlegar}
@@ -97,6 +103,9 @@ export function PlanificadorVisita({ t, temas, hoy }: { t: Textos; temas: { id: 
   const [cambiando, setCambiando] = useState<string | null>(null);
   const [anuncio, setAnuncio] = useState("");
   const [mapas, setMapas] = useState<Set<string>>(new Set());
+  // El camino a pie de cada día, por sus paradas (si cambia una actividad, cambia la clave y se vuelve a pedir).
+  const [caminos, setCaminos] = useState<Record<string, RecorridoAPie | null>>({});
+  const pedidos = useRef(new Set<string>());
   const [puedeCompartir, setPuedeCompartir] = useState(false);
   const [origen, setOrigen] = useState("");
   useEffect(() => {
@@ -125,6 +134,25 @@ export function PlanificadorVisita({ t, temas, hoy }: { t: Textos; temas: { id: 
   useEffect(() => {
     if (estado === "plan") titulo.current?.focus();
   }, [estado]);
+
+  const recorridos = useMemo<RecorridoDia[]>(() => (plan?.dias ?? []).map((d) => {
+    const paradas = paradasDelDia(d.actividades);
+    const clave = paradas.length > 1 ? textoDePuntos(paradas) : "";
+    return { paradas, clave, aPie: clave ? caminos[clave] : undefined };
+  }), [plan, caminos]);
+
+  // Los caminos a pie se piden apenas se ve la visita: con ellos la lista dice cuánto se camina entre actividades.
+  useEffect(() => {
+    if (estado !== "plan") return;
+    for (const { clave } of recorridos) {
+      if (!clave || pedidos.current.has(clave)) continue;
+      pedidos.current.add(clave);
+      fetch(`/api/planifica/recorrido?p=${encodeURIComponent(clave)}`)
+        .then((x) => (x.ok ? (x.json() as Promise<RecorridoAPie>) : null))
+        .catch(() => null)
+        .then((aPie) => setCaminos((y) => ({ ...y, [clave]: aPie?.trazado ? aPie : null })));
+    }
+  }, [estado, recorridos]);
 
   // Al cambiar de paso, el foco va a la pregunta nueva (salvo al cargar la página).
   useEffect(() => {
@@ -207,6 +235,27 @@ export function PlanificadorVisita({ t, temas, hoy }: { t: Textos; temas: { id: 
 
   if (estado === "plan" && plan) {
     const texto = origen ? textoParaCompartir(plan, t, idioma, origen, fechaLarga) : "";
+    const intl = LOCALE[idioma].intl;
+    const resumenDelDia = (rd: RecorridoDia) => {
+      if (!rd.aPie) return null;
+      const metros = rd.aPie.tramos.reduce((x, y) => x + y.metros, 0);
+      const minutos = rd.aPie.tramos.reduce((x, y) => x + y.minutos, 0);
+      return <span className="planificador__resumen-recorrido">{formatear(t.resumenDia, { paradas: rd.paradas.length, dist: distanciaTexto(metros, intl), tiempo: duracionTexto(minutos) })}</span>;
+    };
+    const tramoHasta = (rd: RecorridoDia, parada: Parada) => {
+      const tramo = rd.aPie?.tramos[parada.numero - 2];
+      if (!tramo) return null;
+      const desde = rd.paradas[parada.numero - 2].titulos.at(-1)!;
+      const lejos = tramo.metros > LEJOS_METROS;
+      return (
+        <p className={`planificador__tramo${lejos ? " planificador__tramo--lejos" : ""}`}>
+          <Icono nombre={lejos ? "bus-linea" : "caminata"} tamano={14} />
+          {formatear(lejos ? t.tramoLejos : t.tramoAPie, { tiempo: duracionTexto(tramo.minutos), dist: distanciaTexto(tramo.metros, intl), titulo: desde })}
+        </p>
+      );
+    };
+    // Como en el mapa: la primera parada en verde y la última en azul oscuro.
+    const marcaDe = (p: Parada, total: number) => (total < 2 ? "" : p.numero === 1 ? " planificador__numero--inicio" : p.numero === total ? " planificador__numero--fin" : "");
     const alternarMapa = (fecha: string) => setMapas((x) => { const y = new Set(x); if (y.has(fecha)) y.delete(fecha); else y.add(fecha); return y; });
     return (
       <section className="planificador planificador--plan" aria-labelledby={`${id}-plan`}>
@@ -246,14 +295,20 @@ export function PlanificadorVisita({ t, temas, hoy }: { t: Textos; temas: { id: 
                 <span>{formatear(t.dia, { n: i + 1 })}</span> {fechaLarga(d.fecha)}
                 {d.titulo && <small>{d.titulo}</small>}
               </h3>
-              <button type="button" className="planificador__ver-mapa" aria-expanded={mapas.has(d.fecha)} onClick={() => alternarMapa(d.fecha)}>
-                <Icono nombre="mapa" tamano={16} /> {mapas.has(d.fecha) ? t.ocultarMapa : t.verMapa}
-              </button>
-              {mapas.has(d.fecha) && <DiaEnMapa dia={d} n={i + 1} t={t} />}
+              <div className="planificador__recorrido">
+                <button type="button" className="planificador__ver-mapa" aria-expanded={mapas.has(d.fecha)} onClick={() => alternarMapa(d.fecha)}>
+                  <Icono nombre="mapa" tamano={16} /> {mapas.has(d.fecha) ? t.ocultarMapa : t.verMapa}
+                </button>
+                {resumenDelDia(recorridos[i])}
+              </div>
+              {mapas.has(d.fecha) && <DiaEnMapa dia={d} n={i + 1} t={t} recorrido={recorridos[i]} />}
               {d.actividades.length ? (
                 <ol className="planificador__actividades">
-                  {d.actividades.map((a, j) => (
+                  {d.actividades.map((a, j) => {
+                    const parada = recorridos[i].paradas.find((p) => p.actividades.includes(j));
+                    return (
                     <li key={j} className="planificador__actividad">
+                      {parada && parada.actividades[0] === j && tramoHasta(recorridos[i], parada)}
                       <span className="planificador__momento">
                         {t.momentos[a.momento]}{a.hora && <strong>{a.hora} h</strong>}
                       </span>
@@ -262,6 +317,9 @@ export function PlanificadorVisita({ t, temas, hoy }: { t: Textos; temas: { id: 
                           <span className="planificador__tipo"><Icono nombre={ICONO_TIPO[a.tipo] ?? "estrella"} tamano={14} /> {t.tipos[a.tipo]}</span>
                         )}
                         <strong className="planificador__titulo">
+                          {parada && <span className={`planificador__numero${marcaDe(parada, recorridos[i].paradas.length)}`} title={formatear(t.parada, { n: parada.numero })}>
+                            <span aria-hidden="true">{parada.numero}</span><span className="visualmente-oculto">{formatear(t.parada, { n: parada.numero })}: </span>
+                          </span>}
                           {a.url ? <Link href={a.url}>{a.titulo}</Link> : a.titulo}
                         </strong>
                         {a.detalle && <p>{a.detalle}</p>}
@@ -278,7 +336,8 @@ export function PlanificadorVisita({ t, temas, hoy }: { t: Textos; temas: { id: 
                         </div>
                       </div>
                     </li>
-                  ))}
+                    );
+                  })}
                 </ol>
               ) : (
                 <p className="planificador__libre">{t.sinActividades}</p>

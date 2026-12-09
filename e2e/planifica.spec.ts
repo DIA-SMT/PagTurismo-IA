@@ -43,6 +43,52 @@ test.describe("Planificá tu visita", () => {
     await expect(page.locator(".planificador--plan .planificador__titulo").filter({ hasText: ahora }).first()).toBeVisible();
   });
 
+  test("el mapa del día dibuja el recorrido a pie y la lista dice cuánto se camina entre actividades @celular", async ({ page }) => {
+    // La visita se arma a mano (la API tiene límite de pedidos): tres actividades con ubicación y la cuarta, sin.
+    const respuestas = { primeraVez: true, dias: 1, compania: "pareja", ritmo: "normal", intereses: ["historia-y-patrimonio"], gustos: "", movilidadReducida: false, llegada: "2099-01-02" };
+    const actividades = [
+      { momento: "manana", titulo: "Plaza Independencia", tipo: "lugar", url: "/lugares/plaza-independencia", coordenadas: { lat: -26.829724, lng: -65.204329 } },
+      { momento: "mediodia", titulo: "Casa Histórica", tipo: "lugar", url: "/lugares/casa-historica", coordenadas: { lat: -26.833135, lng: -65.203842 } },
+      { momento: "tarde", titulo: "Parque 9 de Julio", tipo: "lugar", url: "/lugares/parque-9-de-julio", coordenadas: { lat: -26.826168, lng: -65.190323 } },
+      { momento: "noche", titulo: "Una peña sin dirección", tipo: "lugar", url: "/lugares/una-pena" },
+    ];
+    const plan = { titulo: "Tu visita", resumen: "", consejos: [], conIA: false, dias: [{ fecha: "2099-01-02", titulo: "", actividades }] };
+    // El ruteo (OSRM) se simula: un tramo corto y uno largo, para ver el aviso de taxi o colectivo.
+    let pedido = "";
+    await page.route("**/api/planifica/recorrido?**", (ruta) => {
+      pedido = new URL(ruta.request().url()).searchParams.get("p") ?? "";
+      return ruta.fulfill({ json: { trazado: [[-26.82972, -65.20433], [-26.8312, -65.2035], [-26.83314, -65.20384], [-26.82617, -65.19032]], tramos: [{ metros: 434, minutos: 6 }, { metros: 2900, minutos: 38 }] } });
+    });
+    await page.goto("/planifica");
+    await page.evaluate(([p, resp]) => localStorage.setItem("turismo-plan-visita", JSON.stringify({ plan: p, respuestas: resp })),
+      [plan, respuestas] as const);
+    await page.reload();
+    const vista = page.locator(".planificador--plan");
+
+    await expect(vista.getByText("3 paradas · 3,3 km · 44 min a pie")).toBeVisible();
+    expect(pedido).toBe("-26.82972,-65.20433;-26.83313,-65.20384;-26.82617,-65.19032");
+    const tramos = vista.locator(".planificador__tramo");
+    await expect(tramos).toHaveCount(2);
+    await expect(tramos.first()).toHaveText(`6 min a pie (450 m) desde ${actividades[0].titulo}`);
+    await expect(tramos.nth(1)).toContainText("mejor en taxi, colectivo o bici");
+    await expect(vista.locator(".planificador__numero")).toHaveText(["1Parada 1 del mapa: ", "2Parada 2 del mapa: ", "3Parada 3 del mapa: "]);
+
+    await vista.getByRole("button", { name: "Ver el día en el mapa" }).click();
+    const mapa = vista.getByRole("region", { name: "Mapa del día 1" });
+    await expect(mapa.locator(".mapa-dia__marca")).toHaveCount(3);
+    await expect(mapa.locator("path.mapa-dia__andar")).toHaveCount(1);
+    if (actividades[3]) await expect(vista.getByText(`Sin ubicación en el mapa: ${actividades[3].titulo}.`)).toBeVisible();
+    await sinDesbordeHorizontal(page);
+  });
+
+  test("la API del recorrido solo acepta paradas dentro de la ciudad", async ({ request }) => {
+    for (const p of ["", "-26.83,-65.2", "-34.6,-58.4;-26.83,-65.2", "-26.83,-65.2;x"]) {
+      expect((await request.get(`/api/planifica/recorrido?p=${encodeURIComponent(p)}`)).status(), p).toBe(400);
+    }
+    // Sin ruteo disponible responde 502 y el mapa queda con líneas rectas.
+    expect((await request.get("/api/planifica/recorrido?p=" + encodeURIComponent("-26.82972,-65.20433;-26.82617,-65.19032"))).status()).toBe(502);
+  });
+
   test("la salida del bus de la visita abre la reserva con esa salida elegida", async ({ page, request }) => {
     const s = (await salidas(request)).find((x) => x.remaining > 0)!;
     await page.goto(`/bus-turistico?salida=${s.id}`);
