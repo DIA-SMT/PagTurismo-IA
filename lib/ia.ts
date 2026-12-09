@@ -26,7 +26,11 @@ export function iaConfigurada(env: Record<string, string | undefined> = process.
   return Boolean(env.OPENROUTER_API_KEY);
 }
 
-type OpcionesPedido = { modelos: string[]; titulo: string; fetch?: typeof fetch; env?: Record<string, string | undefined>; esperaMs?: number };
+type OpcionesPedido = {
+  modelos: string[]; titulo: string; fetch?: typeof fetch; env?: Record<string, string | undefined>; esperaMs?: number;
+  /** Recibe el modelo que respondió (para contarlo en el panel). */
+  alResponder?: (modelo: string) => void;
+};
 
 /**
  * Manda el pedido al primer modelo que responda con texto y lo devuelve; null si no hay clave o ninguno sirvió.
@@ -54,7 +58,10 @@ export async function pedirOpenRouter(cuerpo: Record<string, unknown>, o: Opcion
       }
       const datos = (await r.json()) as { choices?: { message?: { content?: string | null }; finish_reason?: string }[] };
       const texto = datos.choices?.[0]?.message?.content?.trim();
-      if (texto) return texto;
+      if (texto) {
+        o.alResponder?.(modelo);
+        return texto;
+      }
       console.error(`${o.titulo}: ${modelo} no devolvió texto (${datos.choices?.[0]?.finish_reason ?? "sin motivo"}).`);
     } catch (e) {
       console.error(`${o.titulo}: ${modelo} no respondió.`, e instanceof Error ? e.message : e);

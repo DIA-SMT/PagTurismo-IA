@@ -26,6 +26,9 @@ test.describe("Panel unificado", () => {
     for (const grupo of ["Turismo", "Cultura", "Buses y circuitos", "Migue", "Sistema"]) {
       await expect(menu.locator(".adm-menu__grupo", { hasText: new RegExp(`^${grupo}$`) })).toBeVisible();
     }
+    // El tablero avisa si el planificador no puede usar la IA (el servidor de pruebas no tiene clave).
+    await expect(page.getByRole("alert").filter({ hasText: "El planificador de visitas no tiene clave de IA" })).toBeVisible();
+    await expect(page.getByText("Visitas armadas en 7 días")).toBeVisible();
     await page.goto("/admin/usuarios");
     await expect(page.getByRole("heading", { name: "Usuarios y permisos" })).toBeVisible();
     await page.getByLabel("Correo").fill("nueva-e2e@ejemplo.test");

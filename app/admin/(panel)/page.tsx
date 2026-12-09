@@ -7,6 +7,8 @@ import { camposCambiados, describirCambio, humanizar, todasLasFichas, ultimosCam
 import { ESQUEMAS } from "@/lib/admin/esquemas";
 import { requerirAdmin } from "@/lib/admin/sesion";
 import { indicadoresBuses } from "@/lib/buses/indicadores";
+import { iaConfigurada } from "@/lib/ia";
+import { usoDelPlanificador } from "@/lib/planificador-servidor";
 import { NOMBRE_MODULO, esModulo, puedeContenido, ve } from "@/lib/permisos";
 import { formatearOcurrencia, ocurrenciasVigentes } from "@/lib/fechas";
 import { normalizarEvento } from "@/lib/normalizar";
@@ -33,11 +35,15 @@ export default async function Tablero({ searchParams }: PageProps<"/admin">) {
   const veContenido = ve(admin, "turismo") || ve(admin, "cultura");
   const veBuses = ve(admin, "buses");
   const veMigue = ve(admin, "migue");
-  const [filas, cambios, buses] = await Promise.all([
+  // El planificador de visitas es de Turismo: quien ve Turismo ve si está usando la IA.
+  const vePlanificador = ve(admin, "turismo");
+  const [filas, cambios, buses, uso] = await Promise.all([
     veContenido ? todasLasFichas(admin) : Promise.resolve([]),
     ultimosCambios(admin, { limite: 8 }),
     veBuses || veMigue ? indicadoresBuses() : Promise.resolve(null),
+    vePlanificador ? usoDelPlanificador() : Promise.resolve(null),
   ]);
+  const sinClaveIA = !iaConfigurada();
   const ahora = Date.now();
 
   const fichas = filas.filter((f) => f.coleccion !== "configuracion");
@@ -60,6 +66,14 @@ export default async function Tablero({ searchParams }: PageProps<"/admin">) {
       {sinPermiso && (
         <p className="adm-aviso adm-aviso--error" role="alert"><span className="adm-aviso__icono" aria-hidden="true">!</span>
           Tu usuario no tiene permiso para entrar a «{esModulo(sinPermiso) ? NOMBRE_MODULO[sinPermiso] : String(sinPermiso)}». Si lo necesitás, pedíselo a un superadministrador.
+        </p>
+      )}
+
+      {vePlanificador && (sinClaveIA || uso?.caida) && (
+        <p className="adm-aviso adm-aviso--error" role="alert"><span className="adm-aviso__icono" aria-hidden="true">!</span>
+          {sinClaveIA
+            ? "El planificador de visitas no tiene clave de IA (falta OPENROUTER_API_KEY): las visitas se arman solo con las recomendaciones del portal."
+            : "El planificador de visitas no está usando la IA: las últimas tres visitas se armaron sin IA. Puede ser que el modelo no responda o que la cuenta de OpenRouter no tenga saldo."}
         </p>
       )}
 
@@ -136,6 +150,12 @@ export default async function Tablero({ searchParams }: PageProps<"/admin">) {
           detalle={proximas.length ? "Fechas confirmadas en la agenda." : "No hay fechas confirmadas: la agenda muestra el calendario anual."} href="/admin/eventos" />
         <Dato icono="info" tono="ambar" etiqueta="Para revisar" valor={errores.length + avisos.length}
           detalle={errores.length ? `${errores.length} con errores.` : "Sin errores."} />
+        {uso && (
+          <Dato icono="chispas" tono={uso.caida ? "ambar" : "azul"} etiqueta="Visitas armadas en 7 días" valor={uso.visitas} href="/planifica"
+            detalle={uso.visitas
+              ? `${uso.conIA} con IA${uso.segundosConIA !== null ? ` (tardan unos ${uso.segundosConIA} s)` : ""}.${uso.modelo ? ` Modelo: ${uso.modelo}.` : ""}`
+              : "Nadie usó el planificador esta semana."} />
+        )}
       </dl>
 
       <div className="adm-grilla">

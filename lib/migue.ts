@@ -167,7 +167,7 @@ export function paraMigue(c: Contenido, ahora = Date.now()): ContenidoMigue {
 /* ---- Bus Turístico ---- */
 
 export type CircuitoMigue = { slug: string; nombre: string; modalidad: string; horario?: string | null; duracion?: string | null; resumen?: string | null };
-export type SalidaMigue = { circuito: string | null; titulo: string; fecha: string; hora: string; cupo: number; reservadas: number; punto?: string | null; bicis?: number | null; bicisReservadas?: number };
+export type SalidaMigue = { id?: number; circuito: string | null; titulo: string; fecha: string; hora: string; cupo: number; reservadas: number; punto?: string | null; bicis?: number | null; bicisReservadas?: number };
 
 const MODALIDAD_BUS: Record<string, string> = { bus: "en bus", walking: "a pie, guiado", bike: "en bicicleta" };
 

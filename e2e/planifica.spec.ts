@@ -4,9 +4,63 @@
  */
 import { expect, test } from "@playwright/test";
 
-import { sinDesbordeHorizontal } from "./ayudas";
+import { salidas, sinDesbordeHorizontal } from "./ayudas";
 
 test.describe("Planificá tu visita", () => {
+  test("la visita se manda por WhatsApp, se ve en el mapa y cada actividad tiene otra opción @celular", async ({ page, request }) => {
+    const respuestas = { primeraVez: true, dias: 2, compania: "pareja", ritmo: "normal", intereses: ["historia-y-patrimonio"], gustos: "", movilidadReducida: false };
+    const r = await request.post("/api/planifica/itinerario", { data: { ...respuestas, idioma: "es" } });
+    expect(r.ok()).toBeTruthy();
+    const { plan } = await r.json();
+    await page.goto("/planifica");
+    await page.evaluate(([p, resp]) => localStorage.setItem("turismo-plan-visita", JSON.stringify({ plan: p, respuestas: resp })),
+      [plan, { ...respuestas, llegada: plan.dias[0].fecha }]);
+    await page.reload();
+    const vista = page.locator(".planificador--plan");
+    await expect(vista).toBeVisible();
+
+    // WhatsApp: el texto lleva las actividades y sus enlaces al portal.
+    const wa = vista.getByRole("link", { name: "Enviar por WhatsApp" });
+    await expect(wa).toHaveAttribute("href", /^https:\/\/wa\.me\/\?text=/);
+    const texto = decodeURIComponent((await wa.getAttribute("href"))!.split("text=")[1]);
+    expect(texto).toContain(plan.dias[0].actividades[0].titulo);
+    expect(texto).toMatch(/Armada en https?:\/\/\S+\/planifica/);
+
+    // El mapa del día se abre y se cierra (sin ubicaciones, lo dice).
+    await vista.getByRole("button", { name: "Ver el día en el mapa" }).first().click();
+    await expect(vista.getByRole("button", { name: "Ocultar el mapa" }).first()).toHaveAttribute("aria-expanded", "true");
+    await expect(vista.getByRole("region", { name: "Mapa del día 1" }).or(vista.getByText("no tienen una ubicación en el mapa")).first()).toBeVisible();
+    await sinDesbordeHorizontal(page);
+
+    // Otra opción: cambia la actividad, lo anuncia y queda guardada.
+    const actividad = vista.locator(".planificador__actividad").filter({ has: page.getByRole("button", { name: /^Cambiar «/ }) }).first();
+    const antes = await actividad.locator(".planificador__titulo").innerText();
+    await actividad.getByRole("button", { name: /^Cambiar «/ }).click();
+    await expect(actividad.locator(".planificador__titulo")).not.toHaveText(antes);
+    const ahora = await actividad.locator(".planificador__titulo").innerText();
+    await expect(vista.locator("[aria-live=polite]").filter({ hasText: "en lugar de" })).toContainText(ahora);
+    await page.reload();
+    await expect(page.locator(".planificador--plan .planificador__titulo").filter({ hasText: ahora }).first()).toBeVisible();
+  });
+
+  test("la salida del bus de la visita abre la reserva con esa salida elegida", async ({ page, request }) => {
+    const s = (await salidas(request)).find((x) => x.remaining > 0)!;
+    await page.goto(`/bus-turistico?salida=${s.id}`);
+    await expect(page.locator("#reserva select").nth(1)).toHaveValue(String(s.id));
+  });
+
+  test("la API de otra opción valida la fecha y el momento", async ({ request }) => {
+    const base = { dias: 1, intereses: ["historia-y-patrimonio"], idioma: "es" };
+    expect((await request.post("/api/planifica/alternativa", { data: { ...base, fecha: "2020-01-01", momento: "tarde" } })).status()).toBe(400);
+    const r = await request.post("/api/planifica/itinerario", { data: base });
+    const fecha = (await r.json()).plan.dias[0].fecha;
+    expect((await request.post("/api/planifica/alternativa", { data: { ...base, fecha, momento: "siesta" } })).status()).toBe(400);
+    const ok = await request.post("/api/planifica/alternativa", { data: { ...base, fecha, momento: "tarde", excluir: [] } });
+    expect(ok.ok()).toBeTruthy();
+    const { actividad } = await ok.json();
+    expect(actividad.url).toMatch(/^\/(lugares|experiencias|recorridos|agenda)/);
+  });
+
   test("«Dónde dormir» lleva a Alojamientos (y la dirección vieja también)", async ({ page }) => {
     await page.goto("/planifica");
     await page.getByRole("link", { name: /Dónde dormir/ }).first().click();

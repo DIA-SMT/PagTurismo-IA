@@ -16,7 +16,7 @@ export async function datosDelBusParaMigue(): Promise<{ circuitos: CircuitoMigue
       select slug, name_es as nombre, modality as modalidad, schedule_es as horario, duration_es as duracion, summary_es as resumen
       from tourist_circuits where active order by sort_order, id`
     const salidas = await sql<SalidaMigue[]>`
-      select d.circuit_slug as circuito, d.title as titulo, d.departure_date as fecha, d.departure_time::text as hora,
+      select d.id, d.circuit_slug as circuito, d.title as titulo, d.departure_date as fecha, d.departure_time::text as hora,
              d.capacity as cupo, d.meeting_point as punto, d.bike_stock as bicis,
              coalesce(sum(b.people_count) filter (where b.status = 'confirmed'), 0)::int as reservadas,
              coalesce(sum(b.municipal_bikes) filter (where b.status = 'confirmed'), 0)::int as "bicisReservadas"
