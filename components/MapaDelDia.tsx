@@ -9,6 +9,9 @@ import type { Parada } from "@/lib/recorrido-a-pie";
 
 type Leaflet = typeof import("leaflet");
 
+/** La casa del alojamiento (dibujo fijo, no viene de los datos). */
+const CASA = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="currentColor"><path d="M12 3 2 11.5h3V21h5.5v-6h3v6H19v-9.5h3z"/></svg>';
+
 /**
  * El mapa de un día de «Planificá tu visita»: las paradas numeradas como en la lista y el camino a pie por las calles
  * entre ellas (con un andar animado que marca el sentido). Mientras llega el camino, o si no se pudo calcular, las
@@ -31,15 +34,19 @@ export function MapaDelDia({ paradas, trazado, etiqueta }: { paradas: Parada[]; 
         maxZoom: 19,
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
       }).addTo(m);
-      for (const p of paradas) {
+      const total = paradas.filter((p) => !p.base).length;
+      paradas.forEach((p, i) => {
+        // El alojamiento abre y cierra el día: una sola marca (la casa), en la de salida.
+        if (p.base && i > 0) return;
         // El número va como texto del ícono; los nombres, en el globo (como texto, nunca HTML de los datos).
-        const nombre = `${p.numero}. ${p.titulos.join(" · ")}`;
-        const clase = `mapa-dia__marca${p.numero === 1 ? " mapa-dia__marca--inicio" : ""}${p.numero === paradas.length && paradas.length > 1 ? " mapa-dia__marca--fin" : ""}`;
-        const icono = L.divIcon({ className: clase, html: String(p.numero), iconSize: [30, 30], iconAnchor: [15, 15] });
-        L.marker([p.lat, p.lng], { icon: icono, keyboard: false, title: nombre, zIndexOffset: 1000 - p.numero })
+        const nombre = p.base ? p.titulos[0] : `${p.numero}. ${p.titulos.join(" · ")}`;
+        const clase = p.base ? "mapa-dia__marca mapa-dia__marca--base"
+          : `mapa-dia__marca${p.numero === 1 && total > 1 ? " mapa-dia__marca--inicio" : ""}${p.numero === total && total > 1 ? " mapa-dia__marca--fin" : ""}`;
+        const icono = L.divIcon({ className: clase, html: p.base ? CASA : String(p.numero), iconSize: [30, 30], iconAnchor: [15, 15] });
+        L.marker([p.lat, p.lng], { icon: icono, keyboard: false, title: nombre, zIndexOffset: p.base ? 2000 : 1000 - p.numero })
           .bindTooltip(nombre, { direction: "top", offset: [0, -16] })
           .addTo(m);
-      }
+      });
       encuadrar(L, m, paradas.map((p) => [p.lat, p.lng]));
       // Si el contenedor cambia de tamaño (se abrió, se giró el celular), Leaflet tiene que volver a medir.
       const medir = new ResizeObserver(() => m.invalidateSize());

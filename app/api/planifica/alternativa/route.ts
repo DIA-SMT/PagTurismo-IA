@@ -1,13 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { crearLimitador } from "@/lib/buses/reglas";
+import { alertaDelDia, getPronostico } from "@/lib/clima";
 import { alternativa, MOMENTOS, sumarDias, type Momento } from "@/lib/planificador";
 import { pedidoYCatalogo } from "@/lib/planificador-servidor";
+import { enTucuman, type Punto } from "@/lib/recorrido-a-pie";
 
 /**
  * POST /api/planifica/alternativa — «Cambiar esta actividad»: otra opción para un momento de un día de la visita,
  * con las mismas respuestas del formulario. Sin IA (al instante y sin costo): ver `alternativa` en lib/planificador.ts.
  * Cuerpo: las respuestas del formulario más `fecha`, `momento` y `excluir` (las direcciones que ya están o se descartaron).
+ * Con `cerca` (hasta dos puntos: la actividad de antes y la de después), «algo más cerca»: lo más cercano a ellos.
+ * Respeta el pronóstico de ese día: con lluvia no ofrece nada al aire libre.
  */
 export const dynamic = "force-dynamic";
 
@@ -36,5 +40,10 @@ export async function POST(request: NextRequest) {
   const excluir = (Array.isArray(cuerpo.excluir) ? cuerpo.excluir : [])
     .filter((x): x is string => typeof x === "string" && x.length <= 300).slice(0, MAX_EXCLUIR);
 
-  return NextResponse.json({ actividad: alternativa(pedido, catalogo, { fecha, momento, excluir }) }, { headers: sinCache });
+  const cerca = (Array.isArray(cuerpo.cerca) ? cuerpo.cerca : []).slice(0, 2)
+    .map((p) => ({ lat: Number((p as Punto)?.lat), lng: Number((p as Punto)?.lng) }))
+    .filter(enTucuman);
+  const alerta = alertaDelDia((await getPronostico()).get(fecha));
+
+  return NextResponse.json({ actividad: alternativa(pedido, catalogo, { fecha, momento, excluir, alerta, cerca }) }, { headers: sinCache });
 }

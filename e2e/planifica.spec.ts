@@ -81,6 +81,46 @@ test.describe("Planificá tu visita", () => {
     await sinDesbordeHorizontal(page);
   });
 
+  test("muestra el pronóstico del día y el recorrido arranca y termina en el alojamiento elegido @celular", async ({ page }) => {
+    const respuestas = { primeraVez: true, dias: 1, compania: "pareja", ritmo: "normal", intereses: ["historia-y-patrimonio"], gustos: "", movilidadReducida: false, llegada: "2099-01-02" };
+    const actividades = [
+      { momento: "manana", titulo: "Plaza Independencia", tipo: "lugar", url: "/lugares/plaza-independencia", coordenadas: { lat: -26.829724, lng: -65.204329 }, aireLibre: true },
+      { momento: "tarde", titulo: "Casa Histórica", tipo: "lugar", url: "/lugares/casa-historica", coordenadas: { lat: -26.833135, lng: -65.203842 } },
+    ];
+    const clima = { estado: "lluvia", icono: "lluvia", min: 20, max: 26, lluvia: 80 };
+    const plan = { titulo: "Tu visita", resumen: "", consejos: [], conIA: false, dias: [{ fecha: "2099-01-02", titulo: "", actividades, clima }] };
+    // El ruteo se simula: 500 m y 7 minutos por tramo, los que hagan falta.
+    const pedidos: string[] = [];
+    await page.route("**/api/planifica/recorrido?**", (ruta) => {
+      const p = new URL(ruta.request().url()).searchParams.get("p") ?? "";
+      pedidos.push(p);
+      const puntos = p.split(";").map((x) => x.split(",").map(Number));
+      return ruta.fulfill({ json: { trazado: puntos, tramos: puntos.slice(1).map(() => ({ metros: 500, minutos: 7 })) } });
+    });
+    await page.goto("/planifica");
+    await page.evaluate(([p, resp]) => localStorage.setItem("turismo-plan-visita", JSON.stringify({ plan: p, respuestas: resp })), [plan, respuestas] as const);
+    await page.reload();
+    const vista = page.locator(".planificador--plan");
+
+    // El clima del día, el aviso y lo que es al aire libre.
+    await expect(vista.getByText("Lluvia · 20 a 26 °C · 80 % de lluvia")).toBeVisible();
+    await expect(vista.getByText(/Se anuncia lluvia: conviene priorizar lugares bajo techo/)).toBeVisible();
+    await expect(vista.locator(".planificador__aire-libre")).toHaveText(["Al aire libre"]);
+    await expect(vista.getByRole("button", { name: "Cambiar «Plaza Independencia» por algo más cerca" })).toBeVisible();
+
+    // Elige dónde se aloja: el día arranca y termina ahí, y queda guardado.
+    await vista.getByLabel("¿Dónde te alojás?").selectOption("355");
+    await expect(vista.locator("[aria-live=polite]").filter({ hasText: "Los recorridos arrancan y terminan en" })).toBeAttached();
+    await expect(vista.getByText("7 min a pie (500 m) desde tu alojamiento")).toBeVisible();
+    await expect(vista.getByText("Vuelta a tu alojamiento: 7 min a pie (500 m)")).toBeVisible();
+    expect(pedidos.at(-1)!.split(";")).toHaveLength(4);
+    await vista.getByRole("button", { name: "Ver el día en el mapa" }).click();
+    await expect(vista.locator(".mapa-dia__marca--base")).toHaveCount(1);
+    await sinDesbordeHorizontal(page);
+    await page.reload();
+    await expect(page.getByLabel("¿Dónde te alojás?")).toHaveValue("355");
+  });
+
   test("la API del recorrido solo acepta paradas dentro de la ciudad", async ({ request }) => {
     for (const p of ["", "-26.83,-65.2", "-34.6,-58.4;-26.83,-65.2", "-26.83,-65.2;x"]) {
       expect((await request.get(`/api/planifica/recorrido?p=${encodeURIComponent(p)}`)).status(), p).toBe(400);

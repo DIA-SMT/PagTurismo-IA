@@ -153,4 +153,17 @@
 .planificador__alojarse li span { color: var(--c-ink-soft); font-size: var(--fs-sm); }
 
 @media (prefers-reduced-motion: reduce) { .planificador__cargando-barra span, .planificador__cargando-texto { animation: none; } }
+.mapa-dia__marca--base { background: #fff; color: #0066FF; border-color: #0066FF; }
+.planificador__clima { display: flex; align-items: center; gap: 6px; margin: var(--sp-1) 0 0; color: var(--c-ink-soft); font-size: var(--fs-sm); font-weight: var(--fw-semi); }
+.planificador__alerta-clima { margin: var(--sp-2) 0 0; padding: var(--sp-2) var(--sp-3); border-radius: var(--r-md, 10px); background: var(--c-estado-aviso-fondo); color: var(--c-estado-aviso-texto); font-size: var(--fs-sm); }
+.planificador__aire-libre { display: inline-block; margin-left: var(--sp-2); padding: 1px 8px; border-radius: var(--r-full); background: var(--c-estado-aviso-fondo); color: var(--c-estado-aviso-texto); font-size: 0.72rem; font-weight: 800; }
+.planificador__tramo--vuelta { margin: var(--sp-2) 0 0; }
+.planificador__alojarse li .planificador__cambiar { justify-self: start; margin-top: var(--sp-1); }
+.planificador__base { display: grid; gap: var(--sp-1); margin: var(--sp-4) 0 0; padding: var(--sp-3) var(--sp-4); border: 1px solid var(--c-borde-objeto); border-radius: var(--r-lg); background: var(--c-blanco); }
+.planificador__base label { display: flex; align-items: center; gap: var(--sp-2); font-weight: var(--fw-fuerte); }
+.planificador__base select { width: 100%; max-width: 32rem; min-height: 2.75rem; padding: 0.4rem 0.75rem; border: 1px solid var(--c-borde-campo); border-radius: var(--r-md, 10px); background: var(--c-blanco); color: var(--c-ink); font: inherit; }
+.planificador__base select:focus-visible { outline: 3px solid var(--c-azul-600); outline-offset: 2px; }
+.planificador__base p { margin: 0; color: var(--c-ink-soft); font-size: var(--fs-sm); }
+.planificador__alojarse li .planificador__base-elegida, .planificador__base-elegida { display: inline-flex; align-items: center; gap: 6px; color: var(--c-tono-verde-texto); font-size: var(--fs-sm); font-weight: var(--fw-fuerte); }
+@media print { .planificador__base { display: none; } }
 @media print { .planificador__ver-mapa, .planificador__mapa, .planificador__acciones-actividad { display: none; } }

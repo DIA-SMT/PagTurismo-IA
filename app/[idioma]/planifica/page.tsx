@@ -10,6 +10,14 @@ import { diaLocal } from "@/lib/fechas";
 import { formatear } from "@/lib/i18n/definir";
 import { alternativas, textosActuales } from "@/lib/i18n/servidor";
 import { rutas } from "@/lib/rutas";
+import archivoAlojamientos from "@/datos/turismo/alojamientos.json";
+import type { AlojamientoParaElegir } from "@/components/PlanificadorVisita";
+import type { ArchivoAlojamientos } from "@/lib/turismo/alojamientos";
+
+/** Para elegir dónde se aloja en la visita: lo justo (nombre, tipo y ubicación), por nombre. */
+const ALOJAMIENTOS: AlojamientoParaElegir[] = (archivoAlojamientos as ArchivoAlojamientos).alojamientos
+  .flatMap((a) => (a.coordenadas ? [{ id: a.id, nombre: a.nombre, tipo: a.tipo, estrellas: a.estrellas, lat: a.coordenadas.lat, lng: a.coordenadas.lng }] : []))
+  .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await textosActuales();
@@ -36,7 +44,7 @@ export default async function Planifica() {
       />
 
       <div className="contenedor bloque-interno">
-        <PlanificadorVisita t={t.planificador} temas={c.categorias.map((k) => ({ id: k.id, titulo: k.titulo }))} hoy={diaLocal(Date.now())} />
+        <PlanificadorVisita t={t.planificador} cielo={t.comun.clima} alojamientos={ALOJAMIENTOS} temas={c.categorias.map((k) => ({ id: k.id, titulo: k.titulo }))} hoy={diaLocal(Date.now())} />
 
         <ul className="guias">
           {guias.map((g, i) => (
