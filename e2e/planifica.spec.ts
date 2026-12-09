@@ -131,8 +131,12 @@ test.describe("Planificá tu visita", () => {
     // «Sumar» usa la misma API que «Otra opción»: se simula para no depender del catálogo de prueba.
     const pedidos: { momento: string; fecha: string }[] = [];
     await page.route("**/api/planifica/alternativa", (ruta) => {
-      pedidos.push(ruta.request().postDataJSON());
-      return ruta.fulfill({ json: { actividad: { momento: "tarde", titulo: "Teatro San Martín", detalle: "Una función.", tipo: "lugar", url: "/lugares/teatro-san-martin" } } });
+      const pedido = ruta.request().postDataJSON() as { momento: string; fecha: string };
+      pedidos.push(pedido);
+      const actividad = pedido.momento === "mediodia"
+        ? { momento: "mediodia", titulo: "Almuerzo en el Mercado", detalle: "Empanadas.", tipo: "sabor", url: "/sabores" }
+        : { momento: "tarde", titulo: "Teatro San Martín", detalle: "Una función.", tipo: "lugar", url: "/lugares/teatro-san-martin" };
+      return ruta.fulfill({ json: { actividad } });
     });
     await page.goto("/planifica");
     await page.evaluate(([p, resp]) => localStorage.setItem("turismo-plan-visita", JSON.stringify({ plan: p, respuestas: resp })), [plan, respuestas] as const);
@@ -158,12 +162,16 @@ test.describe("Planificá tu visita", () => {
     await sinDesbordeHorizontal(page);
     await page.reload();
     await expect(titulos).toHaveText(["Casa Histórica", "Teatro San Martín", "Museo de mañana"]);
+    // Con todos los momentos del día ocupados ya no ofrece sumar.
+    await vista.getByRole("button", { name: "Sumar una actividad a «Mediodía» del día 1" }).click();
+    await expect(titulos).toHaveText(["Casa Histórica", "Almuerzo en el Mercado", "Teatro San Martín", "Museo de mañana"]);
+    await expect(vista.locator(".planificador__sumar")).toHaveCount(0);
 
     // Al calendario: un .ics con un evento por actividad, en hora de Tucumán.
     const [descarga] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: /Al calendario/ }).click()]);
     expect(descarga.suggestedFilename()).toBe("visita-tucuman.ics");
     const ics = await (await descarga.createReadStream()).toArray().then((x) => Buffer.concat(x).toString("utf8"));
-    expect(ics.match(/BEGIN:VEVENT/g)).toHaveLength(3);
+    expect(ics.match(/BEGIN:VEVENT/g)).toHaveLength(4);
     expect(ics).toContain("DTSTART:20990102T130000Z");
     expect(ics).toContain("SUMMARY:Teatro San Martín");
   });
