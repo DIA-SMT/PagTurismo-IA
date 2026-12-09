@@ -2,6 +2,8 @@
 
 import "leaflet/dist/leaflet.css";
 
+import { agregarTeselas } from "./teselas";
+
 import type { Map as MapaLeaflet, CircleMarker, LayerGroup } from "leaflet";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
@@ -62,10 +64,7 @@ export function MapaInteractivo({ t, urlMunicipal }: { t: Textos; urlMunicipal: 
     import("leaflet").then(({ default: L }) => {
       if (!vivo || !contenedor.current || mapa.current) return;
       const m = L.map(contenedor.current, { zoomControl: true, scrollWheelZoom: false }).setView(CENTRO, 14);
-      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        maxZoom: 19,
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-      }).addTo(m);
+      agregarTeselas(L, m);
       m.on("focus", () => m.scrollWheelZoom.enable());
       m.on("blur", () => m.scrollWheelZoom.disable());
       capa.current = L.layerGroup().addTo(m);

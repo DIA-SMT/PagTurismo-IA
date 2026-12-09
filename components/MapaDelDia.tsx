@@ -2,6 +2,8 @@
 
 import "leaflet/dist/leaflet.css";
 
+import { agregarTeselas } from "./teselas";
+
 import type { LayerGroup, Map as MapaLeaflet } from "leaflet";
 import { useEffect, useRef, useState } from "react";
 
@@ -30,10 +32,7 @@ export function MapaDelDia({ paradas, trazado, etiqueta }: { paradas: Parada[]; 
     import("leaflet").then(({ default: L }) => {
       if (!vivo || !contenedor.current || !paradas.length) return;
       const m = L.map(contenedor.current, { zoomControl: true, scrollWheelZoom: false, keyboard: false });
-      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        maxZoom: 19,
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-      }).addTo(m);
+      agregarTeselas(L, m);
       const total = paradas.filter((p) => !p.base).length;
       paradas.forEach((p, i) => {
         // El alojamiento abre y cierra el día: una sola marca (la casa), en la de salida.

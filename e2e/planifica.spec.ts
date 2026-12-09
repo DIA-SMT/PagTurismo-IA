@@ -77,8 +77,34 @@ test.describe("Planificá tu visita", () => {
     const mapa = vista.getByRole("region", { name: "Mapa del día 1" });
     await expect(mapa.locator(".mapa-dia__marca")).toHaveCount(3);
     await expect(mapa.locator("path.mapa-dia__andar")).toHaveCount(1);
+    // El número, centrado en el círculo (aunque la hoja de estilos de Leaflet cargue después).
+    await expect(mapa.locator(".mapa-dia__marca").first()).toHaveCSS("display", "grid");
+    await expect(mapa.locator(".mapa-dia__marca").first()).toHaveCSS("box-sizing", "border-box");
     if (actividades[3]) await expect(vista.getByText(`Sin ubicación en el mapa: ${actividades[3].titulo}.`)).toBeVisible();
     await sinDesbordeHorizontal(page);
+  });
+
+  test("si las teselas de OpenStreetMap no llegan, el mapa usa el respaldo en vez de quedar gris", async ({ page }) => {
+    const respuestas = { primeraVez: true, dias: 1, compania: "pareja", ritmo: "normal", intereses: [], gustos: "", movilidadReducida: false, llegada: "2099-01-02" };
+    const actividades = [
+      { momento: "manana", titulo: "Plaza Independencia", tipo: "lugar", url: "/lugares/plaza-independencia", coordenadas: { lat: -26.829724, lng: -65.204329 } },
+      { momento: "tarde", titulo: "Casa Histórica", tipo: "lugar", url: "/lugares/casa-historica", coordenadas: { lat: -26.833135, lng: -65.203842 } },
+    ];
+    const plan = { titulo: "Tu visita", resumen: "", consejos: [], conIA: false, dias: [{ fecha: "2099-01-02", titulo: "", actividades }] };
+    await page.route("**/api/planifica/recorrido?**", (ruta) => ruta.fulfill({ status: 502, json: { error: "sin-recorrido" } }));
+    // OSM no responde; el respaldo sí (una tesela vacía, para no salir a internet).
+    await page.route("https://tile.openstreetmap.org/**", (ruta) => ruta.abort());
+    const respaldo: string[] = [];
+    const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64");
+    await page.route("https://*.basemaps.cartocdn.com/**", (ruta) => { respaldo.push(ruta.request().url()); return ruta.fulfill({ contentType: "image/png", body: png }); });
+    await page.goto("/planifica");
+    await page.evaluate(([p, resp]) => localStorage.setItem("turismo-plan-visita", JSON.stringify({ plan: p, respuestas: resp })), [plan, respuestas] as const);
+    await page.reload();
+    await page.getByRole("button", { name: "Ver el día en el mapa" }).click();
+    const mapa = page.getByRole("region", { name: "Mapa del día 1" });
+    await expect(mapa.locator(".leaflet-tile-loaded").first()).toBeAttached();
+    expect(respaldo.length).toBeGreaterThan(0);
+    await expect(mapa.getByRole("link", { name: "CARTO" })).toBeAttached();
   });
 
   test("muestra el pronóstico del día y el recorrido arranca y termina en el alojamiento elegido @celular", async ({ page }) => {
