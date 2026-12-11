@@ -135,6 +135,15 @@ export const planificador = definir({
       "Algunos horarios figuran «a confirmar»: revisalos en la ficha antes de ir.",
       "La oficina de turismo te puede ayudar a ajustar el plan.",
     ],
+    guardado: {
+      armadaEl: "Es la visita que armaste el {fecha}.",
+      armadaAntes: "Es la visita que armaste la última vez.",
+      pregunta: "¿Seguís con esta o empezás de nuevo?",
+      seguir: "Seguir con esta",
+      nueva: "Empezar de nuevo",
+      borrada: "Borramos tu visita: respondé las preguntas para armar una nueva.",
+      recuperar: "Recuperarla",
+    },
     hoja: {
       kicker: "Tu visita a San Miguel de Tucumán",
       unDia: "1 día",
@@ -295,6 +304,15 @@ export const planificador = definir({
       "Some opening hours are marked “to be confirmed”: check the details before you go.",
       "The tourist office can help you fine-tune the plan.",
     ],
+    guardado: {
+      armadaEl: "This is the visit you planned on {fecha}.",
+      armadaAntes: "This is the visit you planned last time.",
+      pregunta: "Keep this one or start over?",
+      seguir: "Keep this one",
+      nueva: "Start over",
+      borrada: "Your visit was deleted: answer the questions to plan a new one.",
+      recuperar: "Bring it back",
+    },
     hoja: {
       kicker: "Your visit to San Miguel de Tucumán",
       unDia: "1 day",
@@ -455,6 +473,15 @@ export const planificador = definir({
       "Alguns horários aparecem «a confirmar»: confira na ficha antes de ir.",
       "O escritório de turismo pode ajudar a ajustar o plano.",
     ],
+    guardado: {
+      armadaEl: "É a visita que você montou em {fecha}.",
+      armadaAntes: "É a visita que você montou da última vez.",
+      pregunta: "Continua com esta ou começa de novo?",
+      seguir: "Continuar com esta",
+      nueva: "Começar de novo",
+      borrada: "Apagamos sua visita: responda as perguntas para montar uma nova.",
+      recuperar: "Recuperar",
+    },
     hoja: {
       kicker: "Sua visita a San Miguel de Tucumán",
       unDia: "1 dia",
