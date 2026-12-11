@@ -188,3 +188,8 @@
 .planificador__aviso--compartida { flex-wrap: wrap; align-items: center; }
 .planificador__aviso--compartida .planificador__cambiar { margin-left: auto; }
 @media print { .planificador__sumar, .planificador__deshacer, .planificador__opinion, .planificador__enlace { display: none; } }
+
+/* Volver a una visita armada hace rato: seguir con esa o empezar de nuevo */
+.planificador__aviso--retomada { flex-wrap: wrap; align-items: center; background: var(--c-tono-amarillo-fondo); }
+.planificador__aviso--retomada > span:first-of-type { flex: 1 1 10rem; }
+.planificador__aviso-botones { display: flex; flex-wrap: wrap; gap: var(--sp-2); }

@@ -107,6 +107,41 @@ test.describe("Planificá tu visita", () => {
     await expect(mapa.getByRole("link", { name: "CARTO" })).toBeAttached();
   });
 
+  test("una visita armada hace días pregunta si sigue con esa; se puede empezar de nuevo y recuperarla, y se borra sola a la semana", async ({ page }) => {
+    const respuestas = { primeraVez: true, dias: 1, compania: "pareja", ritmo: "normal", intereses: [], gustos: "", movilidadReducida: false, llegada: "2099-01-02" };
+    const plan = { titulo: "La del miércoles", resumen: "", consejos: [], conIA: false, dias: [{ fecha: "2099-01-02", titulo: "", actividades: [{ momento: "manana", titulo: "Plaza Independencia", tipo: "lugar", url: "/lugares/plaza-independencia" }] }] };
+    const guardar = (hace: number) => page.evaluate(([p, resp, ms]) => localStorage.setItem("turismo-plan-visita", JSON.stringify({ plan: p, respuestas: resp, guardada: Date.now() - ms })), [plan, respuestas, hace] as const);
+    const DIA = 86_400_000;
+    await page.goto("/planifica");
+
+    // De hace dos días: se ve, con el aviso para seguir o empezar de nuevo.
+    await guardar(2 * DIA);
+    await page.reload();
+    const vista = page.locator(".planificador--plan");
+    await expect(vista.getByRole("heading", { name: "La del miércoles" })).toBeVisible();
+    const aviso = vista.locator(".planificador__aviso--retomada");
+    await expect(aviso).toContainText(/Es la visita que armaste el [^,]+, \d+ de [a-z]+\./);
+    await aviso.getByRole("button", { name: "Seguir con esta" }).click();
+    await expect(aviso).toHaveCount(0);
+    await page.reload();
+    await expect(page.locator(".planificador__aviso--retomada")).toHaveCount(0);
+
+    // Empezar de nuevo: vuelve a la primera pregunta, sin la visita guardada, y se puede recuperar.
+    await page.locator(".planificador__acciones").getByRole("button", { name: "Empezar de nuevo" }).click();
+    await expect(page.getByRole("heading", { name: "¿Es tu primera vez en Tucumán?" })).toBeFocused();
+    expect(await page.evaluate(() => localStorage.getItem("turismo-plan-visita"))).toBeNull();
+    await page.getByRole("button", { name: "Recuperarla" }).click();
+    await expect(page.getByRole("heading", { name: "La del miércoles" })).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem("turismo-plan-visita"))).toContain("La del miércoles");
+
+    // Más de una semana sin tocarla: se borra sola.
+    await guardar(8 * DIA);
+    await page.reload();
+    await expect(page.locator(".planificador--pasos")).toBeVisible();
+    await expect(page.locator(".planificador--plan")).toHaveCount(0);
+    expect(await page.evaluate(() => localStorage.getItem("turismo-plan-visita"))).toBeNull();
+  });
+
   test("«Guardar en PDF o imprimir» arma la hoja de viaje: portada, mapa de cada día con calles y el QR de la visita", async ({ page }) => {
     const respuestas = { primeraVez: true, dias: 2, compania: "pareja", ritmo: "normal", intereses: [], gustos: "", movilidadReducida: false, llegada: "2099-01-02" };
     const actividades = [

@@ -14,6 +14,7 @@ import type { planificador } from "@/lib/i18n/textos/planificador";
 import { alertaDelDia } from "@/lib/clima";
 import type { ActividadPlan, Compania, DiaPlan, Momento, Plan, Ritmo } from "@/lib/planificador";
 import { calendarioDeLaVisita } from "@/lib/planificador-calendario";
+import { queHacerConLaGuardada } from "@/lib/planificador-guardado";
 import type { Teselas } from "@/lib/planificador-hoja";
 import {
   LEJOS_METROS, distanciaTexto, duracionTexto, paradasDelDia, textoDePuntos, type Base, type Parada, type Punto, type RecorridoAPie,
@@ -162,6 +163,10 @@ export function PlanificadorVisita({ t, cielo, alojamientos = [], temas, hoy, co
   const [qr, setQr] = useState<{ url: string; svg: string } | null>(null);
   const [preparando, setPreparando] = useState(false);
   const [teselas, setTeselas] = useState<Teselas>("osm");
+  // Al volver a una visita armada hace rato: cuándo se armó (null si no se sabe) para preguntar si sigue con esa.
+  const [retomada, setRetomada] = useState<number | null | undefined>(undefined);
+  // «Empezar de nuevo»: la visita borrada, por si fue sin querer (se recupera mientras siga en la página).
+  const [borrada, setBorrada] = useState<{ plan: Plan; respuestas: Respuestas; opinion: Opinion | null } | null>(null);
   useEffect(() => {
     setPuedeCompartir(typeof navigator.share === "function");
     setOrigen(window.location.origin);
@@ -187,12 +192,19 @@ export function PlanificadorVisita({ t, cielo, alojamientos = [], temas, hoy, co
     }
     if (pidioCompartida) setVencida(true);
     try {
-      const guardado = JSON.parse(localStorage.getItem(GUARDADO) ?? "null") as { plan: Plan; respuestas: Respuestas; opinion?: Opinion } | null;
-      if (guardado?.plan?.dias?.length && guardado.plan.dias.at(-1)!.fecha >= hoy) {
-        setPlan(guardado.plan);
-        setR({ ...guardado.respuestas, llegada: guardado.respuestas.llegada < hoy ? hoy : guardado.respuestas.llegada });
-        setOpinion(guardado.opinion ?? null);
-        setEstado("plan");
+      const guardado = JSON.parse(localStorage.getItem(GUARDADO) ?? "null") as { plan: Plan; respuestas: Respuestas; opinion?: Opinion; guardada?: number } | null;
+      if (guardado?.plan?.dias?.length) {
+        // Ya pasó el viaje o hace más de una semana que no se toca: se borra. Si es de hace rato, se pregunta.
+        const que = queHacerConLaGuardada(guardado.plan.dias.at(-1)!.fecha, guardado.guardada, hoy, Date.now());
+        if (que === "borrar") {
+          localStorage.removeItem(GUARDADO);
+        } else {
+          setPlan(guardado.plan);
+          setR({ ...guardado.respuestas, llegada: guardado.respuestas.llegada < hoy ? hoy : guardado.respuestas.llegada });
+          setOpinion(guardado.opinion ?? null);
+          if (que === "preguntar") setRetomada(guardado.guardada ?? null);
+          setEstado("plan");
+        }
       }
     } catch { /* sin almacenamiento: no pasa nada */ }
   }, [hoy, compartida, pidioCompartida]);
@@ -235,7 +247,7 @@ export function PlanificadorVisita({ t, cielo, alojamientos = [], temas, hoy, co
     setPlan(nuevo);
     setEnlace("");
     setQr(null);
-    try { localStorage.setItem(GUARDADO, JSON.stringify({ plan: nuevo, respuestas, opinion: opino ?? undefined })); } catch { /* sin almacenamiento */ }
+    try { localStorage.setItem(GUARDADO, JSON.stringify({ plan: nuevo, respuestas, opinion: opino ?? undefined, guardada: Date.now() })); } catch { /* sin almacenamiento */ }
   };
 
   /** Un cambio que la persona puede deshacer: quitar, sumar u otra opción. */
@@ -377,6 +389,41 @@ export function PlanificadorVisita({ t, cielo, alojamientos = [], temas, hoy, co
     window.print();
   }
 
+  /** «Empezar de nuevo»: borra la visita de este navegador y vuelve a la primera pregunta (se puede recuperar). */
+  function empezarDeNuevo() {
+    if (plan && !esCompartida) setBorrada({ plan, respuestas: r, opinion });
+    try { localStorage.removeItem(GUARDADO); } catch { /* sin almacenamiento */ }
+    dejarLaCompartida();
+    setPlan(null);
+    setAnterior(null);
+    setOpinion(null);
+    setEnlace("");
+    setQr(null);
+    setDescartadas([]);
+    setMapas(new Set());
+    setRetomada(undefined);
+    setOtraFecha(false);
+    setR({ primeraVez: null, dias: 2, llegada: hoy, compania: "pareja", ritmo: "normal", intereses: [], gustos: "", movilidadReducida: false });
+    setPaso(0);
+    setEstado("formulario");
+    requestAnimationFrame(() => pregunta.current?.focus());
+  }
+
+  function recuperar() {
+    if (!borrada) return;
+    setR(borrada.respuestas);
+    setOpinion(borrada.opinion);
+    guardar(borrada.plan, borrada.respuestas, borrada.opinion);
+    setBorrada(null);
+    setEstado("plan");
+  }
+
+  /** «Seguir con esta»: la visita vuelve a contar como reciente (y no se borra por una semana más). */
+  function seguirConEsta() {
+    if (plan) guardar(plan);
+    setRetomada(undefined);
+  }
+
   /** Arma una visita propia: si venía de un enlace compartido, el enlace se saca de la dirección. */
   const dejarLaCompartida = () => {
     if (!esCompartida && !vencida) return;
@@ -446,6 +493,8 @@ export function PlanificadorVisita({ t, cielo, alojamientos = [], temas, hoy, co
       setMapas(new Set());
       setAnterior(null);
       setOpinion(null);
+      setRetomada(undefined);
+      setBorrada(null);
       dejarLaCompartida();
       guardar(datos.plan, r, null);
       setEstado("plan");
@@ -454,6 +503,11 @@ export function PlanificadorVisita({ t, cielo, alojamientos = [], temas, hoy, co
       setEstado("formulario");
     }
   }
+
+  /** Cuándo armó la visita: «miércoles 9 de diciembre» (en la hora de Tucumán). */
+  const fechaArmada = (ms: number) =>
+    new Intl.DateTimeFormat(LOCALE[idioma].intl, { weekday: "long", day: "numeric", month: "long", timeZone: "America/Argentina/Tucuman" })
+      .format(new Date(ms)).replace(ESPACIOS, " ");
 
   const fechaLarga = (dia: string) =>
     new Intl.DateTimeFormat(LOCALE[idioma].intl, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })
@@ -518,6 +572,9 @@ export function PlanificadorVisita({ t, cielo, alojamientos = [], temas, hoy, co
             <button type="button" className="boton boton--claro" onClick={() => { setEstado("formulario"); setPaso(PASOS.length - 1); }}>
               <Icono nombre="lapiz" tamano={18} /> {t.otraVez}
             </button>
+            <button type="button" className="boton boton--claro" onClick={empezarDeNuevo}>
+              <Icono nombre="basura" tamano={18} /> {t.guardado.nueva}
+            </button>
             {texto && (
               <a className="boton boton--claro" href={`https://wa.me/?text=${encodeURIComponent(texto)}`} target="_blank" rel="noopener noreferrer">
                 <Icono nombre="chat" tamano={18} /> {t.whatsapp}
@@ -554,6 +611,16 @@ export function PlanificadorVisita({ t, cielo, alojamientos = [], temas, hoy, co
               <Icono nombre="chispas" tamano={14} /> {t.enlace.armarMia}
             </button>
           </p>
+        )}
+        {retomada !== undefined && (
+          <div className="planificador__aviso planificador__aviso--retomada" role="status">
+            <Icono nombre="calendario" tamano={18} />
+            <span>{retomada ? formatear(t.guardado.armadaEl, { fecha: fechaArmada(retomada) }) : t.guardado.armadaAntes} {t.guardado.pregunta}</span>
+            <span className="planificador__aviso-botones">
+              <button type="button" className="planificador__cambiar" onClick={seguirConEsta}><Icono nombre="check" tamano={14} /> {t.guardado.seguir}</button>
+              <button type="button" className="planificador__cambiar" onClick={empezarDeNuevo}><Icono nombre="basura" tamano={14} /> {t.guardado.nueva}</button>
+            </span>
+          </div>
         )}
         <p className={`planificador__aviso${plan.conIA ? "" : " planificador__aviso--sin-ia"}`}>
           <Icono nombre={plan.conIA ? "chispas" : "info"} tamano={18} /> {plan.conIA ? t.conIA : t.sinIA}
@@ -751,6 +818,12 @@ export function PlanificadorVisita({ t, cielo, alojamientos = [], temas, hoy, co
         <h2 id={`${id}-titulo`}>{t.titulo}</h2>
         <p>{t.bajada}</p>
         {vencida && <p className="planificador__aviso planificador__aviso--sin-ia" role="status"><Icono nombre="info" tamano={18} /> {t.enlace.vencida}</p>}
+        {borrada && (
+          <p className="planificador__aviso planificador__aviso--retomada">
+            <Icono nombre="check" tamano={18} /> <span>{t.guardado.borrada}</span>
+            <button type="button" className="planificador__cambiar" onClick={recuperar}><Icono nombre="flecha-izq" tamano={14} /> {t.guardado.recuperar}</button>
+          </p>
+        )}
       </div>
 
       <form className="planificador__paso" onSubmit={armar} aria-busy={estado === "cargando"}>
