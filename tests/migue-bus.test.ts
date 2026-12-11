@@ -32,10 +32,10 @@ describe("Migue y el Bus Turístico", () => {
     assert.match(fichas.find((f) => f.titulo === "Pedaleando el Parque")!.texto, /12 lugares libres, 0 bicis municipales libres/);
   });
 
-  it("lleva siempre a la página de reservas y aclara que Migue no reserva", () => {
+  it("lleva siempre a la página de reservas, la única que escribe reservas", () => {
     for (const f of fichas) {
       assert.equal(f.url, "/bus-turistico");
-      assert.match(f.texto, /Migue no puede reservar/);
+      assert.match(f.texto, /reserva previa en la página \/bus-turistico/);
     }
   });
 
