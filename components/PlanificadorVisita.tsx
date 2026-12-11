@@ -15,6 +15,7 @@ import { alertaDelDia } from "@/lib/clima";
 import type { ActividadPlan, Compania, DiaPlan, Momento, Plan, Ritmo } from "@/lib/planificador";
 import { calendarioDeLaVisita } from "@/lib/planificador-calendario";
 import { queHacerConLaGuardada } from "@/lib/planificador-guardado";
+import { EVENTO_DE_MIGUE, tomarRespuestasDeMigue } from "@/lib/planificador-migue";
 import type { Teselas } from "@/lib/planificador-hoja";
 import {
   LEJOS_METROS, distanciaTexto, duracionTexto, paradasDelDia, textoDePuntos, type Base, type Parada, type Punto, type RecorridoAPie,
@@ -208,6 +209,27 @@ export function PlanificadorVisita({ t, cielo, alojamientos = [], temas, hoy, co
       }
     } catch { /* sin almacenamiento: no pasa nada */ }
   }, [hoy, compartida, pidioCompartida]);
+
+  // Migue juntó las respuestas en el chat: se arma la visita con ellas (reemplaza la que hubiera; si falla, quedan
+  // cargadas en el formulario). Al llegar a la página o, si ya estaba abierta, cuando el chat avisa.
+  const pedirConMigue = useRef<(x: Respuestas) => void>(() => {});
+  pedirConMigue.current = (x) => {
+    setR(x);
+    setPaso(0);
+    setEsCompartida(false);
+    void pedirVisita(x);
+  };
+  const idsTemas = temas.map((k) => k.id).join(",");
+  useEffect(() => {
+    const opciones = { temas: idsTemas.split(","), companias: COMPANIAS, ritmos: RITMOS, hoy };
+    const tomar = () => {
+      const x = tomarRespuestasDeMigue(opciones);
+      if (x) pedirConMigue.current(x as Respuestas);
+    };
+    tomar();
+    window.addEventListener(EVENTO_DE_MIGUE, tomar);
+    return () => window.removeEventListener(EVENTO_DE_MIGUE, tomar);
+  }, [idsTemas, hoy]);
 
   useEffect(() => {
     if (estado === "plan") titulo.current?.focus();
@@ -475,13 +497,18 @@ export function PlanificadorVisita({ t, cielo, alojamientos = [], temas, hoy, co
 
   async function armar(e: React.FormEvent) {
     e.preventDefault();
+    await pedirVisita(r);
+  }
+
+  /** Arma la visita con estas respuestas (las del formulario o las que juntó Migue en el chat). */
+  async function pedirVisita(respuestas: Respuestas) {
     setError("");
     setEstado("cargando");
     try {
       const respuesta = await fetch("/api/planifica/itinerario", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...r, idioma }),
+        body: JSON.stringify({ ...respuestas, idioma }),
       });
       const datos = (await respuesta.json()) as { plan?: Plan; error?: keyof Textos["errores"] };
       if (!respuesta.ok || !datos.plan) {
@@ -496,7 +523,7 @@ export function PlanificadorVisita({ t, cielo, alojamientos = [], temas, hoy, co
       setRetomada(undefined);
       setBorrada(null);
       dejarLaCompartida();
-      guardar(datos.plan, r, null);
+      guardar(datos.plan, respuestas, null);
       setEstado("plan");
     } catch {
       setError(t.errores.red);

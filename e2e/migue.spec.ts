@@ -133,6 +133,39 @@ test.describe("Migue en el sitio", () => {
     expect((await salidas(page.request)).find((s) => s.id === salida.id)!.remaining).toBe(salida.remaining);
   });
 
+  test("arma la visita con lo que juntó Migue en la charla, desde otra página y con /planifica abierta", async ({ page }) => {
+    const c = await (await page.request.get("/api/migue/contenido")).json();
+    const tema = c.filtros.planifica.temas[0].id;
+    const respuestas = { primeraVez: true, dias: 2, compania: "familia", ritmo: "tranquilo", intereses: [tema, "agenda"], gustos: "Nos gusta caminar", movilidadReducida: false };
+    const pedidos: Record<string, unknown>[] = [];
+    await page.route("**/api/planifica/itinerario", async (ruta) => { pedidos.push(ruta.request().postDataJSON()); await ruta.continue(); });
+    await simularMigue(page, [{
+      respuesta: "¡Listo! Con eso te armo la visita.",
+      acciones: [{ tipo: "planificar", ruta: "/planifica", etiqueta: "Armar mi visita", respuestas }],
+    }]);
+
+    await page.goto("/agenda");
+    await page.evaluate(() => { try { localStorage.clear(); } catch { /* sin almacenamiento */ } });
+    await preguntar(page, "Venimos dos días en familia, tranquilos");
+    await page.getByRole("dialog").getByRole("link", { name: "Armar mi visita" }).click();
+
+    await expect(page).toHaveURL(/\/planifica$/);
+    const plan = page.locator(".planificador--plan");
+    await expect(plan.locator(".planificador__dia")).toHaveCount(2);
+    expect(pedidos[0]).toMatchObject({ ...respuestas, idioma: "es" });
+    // Se usa una sola vez: al recargar se ve la visita guardada, no se vuelve a armar.
+    expect(await page.evaluate(() => sessionStorage.getItem("migue-planifica"))).toBeNull();
+    await page.reload();
+    await expect(plan.locator(".planificador__dia")).toHaveCount(2);
+    expect(pedidos).toHaveLength(1);
+
+    // Con la página ya abierta, otro pedido desde el chat arma la nueva.
+    await preguntar(page, "Mejor tres días");
+    await page.getByRole("dialog").getByRole("link", { name: "Armar mi visita" }).last().click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect.poll(() => pedidos.length).toBe(2);
+  });
+
   test("/bus-turistico?salida=…&personas=… deja la reserva lista en el formulario", async ({ page }) => {
     const salida = (await salidas(page.request)).find((s) => s.remaining >= 3)!;
     await page.goto(`/bus-turistico?salida=${salida.id}&personas=3`);

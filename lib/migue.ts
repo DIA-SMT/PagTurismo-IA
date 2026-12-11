@@ -13,6 +13,7 @@
 
 import type { Contenido } from "./datos";
 import { aInstante, formatearOcurrencia, MESES, ocurrenciasVigentes } from "./fechas.ts";
+import { COMPANIAS, MAX_DIAS, MAX_GUSTOS, RITMOS } from "./planificador.ts";
 import { rutas } from "./rutas.ts";
 import type { Costo, DatoConfirmable } from "./tipos";
 import type { Taller } from "./cultura/talleres.ts";
@@ -38,6 +39,18 @@ export type FiltrosMigue = {
   talleres: { centros: { slug: string; nombre: string }[]; disciplinas: { id: string; nombre: string }[] };
   /** online: si el formulario del Bus Educativo acepta solicitudes ahora (configuración del panel). */
   educativo: { online: boolean; circuitos: { slug: string; nombre: string }[]; turnos: { id: string; nombre: string }[] };
+  /**
+   * Lo que acepta «Planificá tu visita» (lib/planificador.ts). Migue junta las respuestas en la charla y el chat
+   * las lleva a /planifica, que arma la visita con su propio planificador.
+   */
+  planifica: {
+    temas: { id: string; titulo: string }[];
+    extras: { id: string; titulo: string }[];
+    companias: string[];
+    ritmos: string[];
+    maxDias: number;
+    maxGustos: number;
+  };
 };
 
 /** Páginas generales del sitio, que Migue también puede ofrecer como botón. */
@@ -48,7 +61,7 @@ export const PAGINAS_GENERALES: FichaMigue[] = [
   { tipo: "página", titulo: "Recorridos", url: "/recorridos", texto: "Circuitos del Bus Turístico, a pie e itinerarios sugeridos." },
   { tipo: "página", titulo: "Sabores", url: "/sabores", texto: "Comidas típicas tucumanas." },
   { tipo: "página", titulo: "Escapadas", url: "/escapadas", texto: "Paseos cerca de la ciudad." },
-  { tipo: "página", titulo: "Planificá tu viaje", url: "/planifica", texto: "Cómo llegar, cómo moverse, accesibilidad, datos útiles y dónde dormir." },
+  { tipo: "página", titulo: "Planificá tu visita", url: "/planifica", texto: "Arma una visita día por día según cuántos días se queda, con quién viaja, a qué ritmo y qué le gusta, con mapa, clima, otra opción para cada actividad, PDF y enlace para compartir. También cómo llegar, cómo moverse y dónde dormir." },
   { tipo: "página", titulo: "Lugares y espacios", url: "/lugares", texto: "Museos, teatros, centros culturales, plazas y parques, con su ficha, horarios y mapa." },
   { tipo: "página", titulo: "Bus Turístico", url: "/bus-turistico", texto: "Circuitos del Bus Turístico, próximas salidas con cupos y reserva gratuita en línea." },
   { tipo: "página", titulo: "Bus Educativo", url: "/bus-educativo", texto: "Turnos para que escuelas e instituciones recorran la ciudad en el Bus Educativo. Se pide con un formulario." },
@@ -282,10 +295,20 @@ export function filtrosParaMigue(f: {
   centros: { slug: string; nombre: string }[];
   disciplinas: { id: string; nombre: string }[];
   educativo: FiltrosMigue["educativo"];
+  /** Los temas del portal: los intereses que acepta el planificador, además de la agenda y el bus. */
+  temasPlanifica: { id: string; titulo: string }[];
 }): FiltrosMigue {
   return {
     agenda: { categorias: f.categoriasAgenda.filter((k) => k.id).map((k) => ({ id: k.id, titulo: limpio(k.titulo) })) },
     talleres: { centros: f.centros.map((k) => ({ slug: k.slug, nombre: limpio(k.nombre) })), disciplinas: f.disciplinas },
     educativo: f.educativo,
+    planifica: {
+      temas: f.temasPlanifica.map((k) => ({ id: k.id, titulo: limpio(k.titulo) })),
+      extras: [{ id: "agenda", titulo: "Eventos de la agenda en esos días" }, { id: "bus", titulo: "Bus Turístico" }],
+      companias: [...COMPANIAS],
+      ritmos: [...RITMOS],
+      maxDias: MAX_DIAS,
+      maxGustos: MAX_GUSTOS,
+    },
   };
 }

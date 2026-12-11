@@ -38,11 +38,20 @@ describe("Migue en el portal de Turismo y Cultura", () => {
       centros: [{ slug: "centro-norte", nombre: "Centro  Norte", direccion: "x" } as never],
       disciplinas: [{ id: "danza", nombre: "Danza" }],
       educativo: { online: false, circuitos: [], turnos: [{ id: "manana", nombre: "Mañana" }] },
+      temasPlanifica: [{ id: "naturaleza", titulo: " Naturaleza ", imagen: "x" } as never],
     });
     assert.deepEqual(f, {
       agenda: { categorias: [{ id: "musica", titulo: "Música" }] },
       talleres: { centros: [{ slug: "centro-norte", nombre: "Centro Norte" }], disciplinas: [{ id: "danza", nombre: "Danza" }] },
       educativo: { online: false, circuitos: [], turnos: [{ id: "manana", nombre: "Mañana" }] },
+      planifica: {
+        temas: [{ id: "naturaleza", titulo: "Naturaleza" }],
+        extras: [{ id: "agenda", titulo: "Eventos de la agenda en esos días" }, { id: "bus", titulo: "Bus Turístico" }],
+        companias: ["solo", "pareja", "familia", "amigos", "mayores"],
+        ritmos: ["tranquilo", "normal", "intenso"],
+        maxDias: 7,
+        maxGustos: 500,
+      },
     });
   });
 });

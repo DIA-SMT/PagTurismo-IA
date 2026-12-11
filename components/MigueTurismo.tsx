@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { EVENTO_ABRIR_MIGUE, MIGUE_URL } from "./AbrirMigue";
 import { useIdioma, useTextos, Vinculo } from "./i18n/Idioma";
 import { TarjetaReservaBus, type AccionReservaBus, type ResultadoReserva } from "./TarjetaReservaBus";
+import { dejarRespuestasParaElPlanificador } from "@/lib/planificador-migue";
 
 /**
  * Migue, el asistente de la Municipalidad, en el sitio de turismo: un botón en la esquina
@@ -35,7 +36,9 @@ import { TarjetaReservaBus, type AccionReservaBus, type ResultadoReserva } from 
 
 type AccionNavegar = { tipo?: "navegar"; ruta: string; etiqueta: string };
 type AccionCalendario = { tipo: "calendario"; ruta: string; etiqueta: string };
-type Accion = AccionNavegar | AccionCalendario | AccionReservaBus;
+/** «Planificá tu visita» con lo que juntó Migue: lleva a /planifica, que la arma (ver lib/planificador-migue.ts). */
+type AccionPlanificar = { tipo: "planificar"; ruta: "/planifica"; etiqueta: string; respuestas: Record<string, unknown> };
+type Accion = AccionNavegar | AccionCalendario | AccionReservaBus | AccionPlanificar;
 type Mensaje = {
   rol: "usuario" | "migue";
   texto: string;
@@ -247,6 +250,16 @@ export function MigueTurismo() {
                             {a.etiqueta}
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2V2h-2v2H9V2zM5 9h14v11H5zm6 2v3H8v2h3v3h2v-3h3v-2h-3v-3z" /></svg>
                           </a>
+                        );
+                      }
+                      // Se cierra el chat en cualquier pantalla: la visita se arma en la página y el foco va a ella.
+                      if (a.tipo === "planificar") {
+                        if (!a.respuestas || typeof a.respuestas !== "object") return null;
+                        return (
+                          <Vinculo key="planificar" href="/planifica" onClick={() => { dejarRespuestasParaElPlanificador(a.respuestas); setAbierto(false); }}>
+                            {a.etiqueta}
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.2 5.3 19.9 12l-6.7 6.7-1.4-1.4 4.3-4.3H4v-2h12.1l-4.3-4.3z" /></svg>
+                          </Vinculo>
                         );
                       }
                       if (a.tipo === "reservar_bus" || (a.tipo ?? "navegar") !== "navegar" || !esRutaInterna(a.ruta)) return null;
