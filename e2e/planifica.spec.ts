@@ -107,6 +107,66 @@ test.describe("Planificá tu visita", () => {
     await expect(mapa.getByRole("link", { name: "CARTO" })).toBeAttached();
   });
 
+  test("«Guardar en PDF o imprimir» arma la hoja de viaje: portada, mapa de cada día con calles y el QR de la visita", async ({ page }) => {
+    const respuestas = { primeraVez: true, dias: 2, compania: "pareja", ritmo: "normal", intereses: [], gustos: "", movilidadReducida: false, llegada: "2099-01-02" };
+    const actividades = [
+      { momento: "manana", titulo: "Plaza Independencia", tipo: "lugar", url: "/lugares/plaza-independencia", detalle: "El corazón de la ciudad.", coordenadas: { lat: -26.829724, lng: -65.204329 } },
+      { momento: "tarde", titulo: "Casa Histórica", tipo: "lugar", url: "/lugares/casa-historica", coordenadas: { lat: -26.833135, lng: -65.203842 }, fueraDeHorario: "Martes a domingo: 9 a 13 h" },
+    ];
+    const plan = {
+      titulo: "Dos días de historia", resumen: "Lo esencial del centro.", consejos: ["Llevá agua."], conIA: false,
+      dias: [{ fecha: "2099-01-02", titulo: "El centro", actividades }, { fecha: "2099-01-03", titulo: "", actividades: [] }],
+    };
+    await page.route("**/api/planifica/recorrido?**", (ruta) => {
+      const puntos = (new URL(ruta.request().url()).searchParams.get("p") ?? "").split(";").map((x) => x.split(",").map(Number));
+      return ruta.fulfill({ json: { trazado: puntos, tramos: puntos.slice(1).map(() => ({ metros: 450, minutos: 6 })) } });
+    });
+    // Las calles: OpenStreetMap no responde y entra el respaldo (teselas vacías, para no salir a internet).
+    const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64");
+    await page.route("https://tile.openstreetmap.org/**", (ruta) => ruta.abort());
+    await page.route("https://*.basemaps.cartocdn.com/**", (ruta) => ruta.fulfill({ contentType: "image/png", body: png }));
+    await page.goto("/planifica");
+    await page.evaluate(([p, resp]) => localStorage.setItem("turismo-plan-visita", JSON.stringify({ plan: p, respuestas: resp })), [plan, respuestas] as const);
+    await page.reload();
+    await page.evaluate(() => { window.print = () => { (window as unknown as { imprimio: number }).imprimio = ((window as unknown as { imprimio?: number }).imprimio ?? 0) + 1; }; });
+
+    // En pantalla, la hoja no se ve (ni la leen los lectores de pantalla).
+    const hoja = page.locator("body > .hoja");
+    await expect(hoja).toBeHidden();
+    await page.getByRole("button", { name: "Guardar en PDF o imprimir" }).click();
+    await expect.poll(() => page.evaluate(() => (window as unknown as { imprimio?: number }).imprimio)).toBe(1);
+
+    // Al imprimir sale solo la hoja: sin el encabezado ni el resto de la página.
+    await page.emulateMedia({ media: "print" });
+    await expect(hoja).toBeVisible();
+    await expect(page.locator("header.header")).toBeHidden();
+    await expect(page.locator(".planificador--plan")).toBeHidden();
+    await expect(hoja.getByRole("heading", { level: 1 })).toHaveText("Dos días de historia");
+    await expect(hoja.locator(".hoja__datos")).toContainText("2–3 de enero");
+    await expect(hoja.locator(".hoja__datos")).toContainText("2 días");
+    await expect(hoja.locator(".hoja__dia")).toHaveCount(2);
+    // El mapa del día 1: calles de CARTO (OSM no cargó), el camino y las paradas numeradas.
+    const mapa = hoja.getByRole("img", { name: "Mapa del día 1" });
+    await expect(mapa.locator("image").first()).toHaveAttribute("href", /basemaps\.cartocdn\.com/);
+    await expect(mapa.locator("polyline")).toHaveCount(2);
+    await expect(mapa.locator(".hoja__marca text")).toHaveText(["2", "1"]);
+    await expect(hoja.locator(".hoja__mapa figcaption")).toContainText("© CARTO");
+    // Las actividades: enlace completo (sirve en el PDF), cuánto se camina y el aviso de horario, sin botones.
+    await expect(hoja.getByRole("link", { name: "Casa Histórica" })).toHaveAttribute("href", /^https?:\/\/[^/]+\/lugares\/casa-historica$/);
+    await expect(hoja.getByText("6 min a pie (450 m) desde Plaza Independencia")).toBeVisible();
+    await expect(hoja.getByText("Ojo con el horario (Martes a domingo: 9 a 13 h): a esa hora puede estar cerrado.")).toBeVisible();
+    await expect(hoja.getByRole("button")).toHaveCount(0);
+    await expect(hoja.getByText("Día libre para recorrer a tu aire.")).toBeVisible();
+    // El QR abre la misma visita compartida.
+    await expect(hoja.locator(".hoja__qr svg")).toBeVisible();
+    await expect(hoja.locator(".hoja__llevala a")).toHaveAttribute("href", /\/planifica\?visita=[\w-]{12}$/);
+
+    // Una segunda vez no vuelve a crear el enlace.
+    await page.emulateMedia({ media: "screen" });
+    await page.getByRole("button", { name: "Guardar en PDF o imprimir" }).click();
+    await expect.poll(() => page.evaluate(() => (window as unknown as { imprimio?: number }).imprimio)).toBe(2);
+  });
+
   test("muestra el pronóstico del día y el recorrido arranca y termina en el alojamiento elegido @celular", async ({ page }) => {
     const respuestas = { primeraVez: true, dias: 1, compania: "pareja", ritmo: "normal", intereses: ["historia-y-patrimonio"], gustos: "", movilidadReducida: false, llegada: "2099-01-02" };
     const actividades = [
