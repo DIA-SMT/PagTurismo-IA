@@ -24,6 +24,20 @@ export type ContenidoMigue = {
   generado: string;
   general: string;
   fichas: FichaMigue[];
+  /** Valores que Migue puede poner en los filtros de sus botones (/agenda?categoria=…). Se suma sin cambiar la versión. */
+  filtros?: FiltrosMigue;
+};
+
+/**
+ * Los valores válidos de los filtros que aceptan las páginas en la URL, para que Migue arme botones como
+ * «Música este finde» (/agenda?cuando=finde&categoria=musica) o «Talleres de danza el sábado»
+ * (/talleres?disciplina=danza&dia=6). Migue descarta cualquier valor que no esté acá.
+ */
+export type FiltrosMigue = {
+  agenda: { categorias: { id: string; titulo: string }[] };
+  talleres: { centros: { slug: string; nombre: string }[]; disciplinas: { id: string; nombre: string }[] };
+  /** online: si el formulario del Bus Educativo acepta solicitudes ahora (configuración del panel). */
+  educativo: { online: boolean; circuitos: { slug: string; nombre: string }[]; turnos: { id: string; nombre: string }[] };
 };
 
 /** Páginas generales del sitio, que Migue también puede ofrecer como botón. */
@@ -39,6 +53,10 @@ export const PAGINAS_GENERALES: FichaMigue[] = [
   { tipo: "página", titulo: "Bus Turístico", url: "/bus-turistico", texto: "Circuitos del Bus Turístico, próximas salidas con cupos y reserva gratuita en línea." },
   { tipo: "página", titulo: "Bus Educativo", url: "/bus-educativo", texto: "Turnos para que escuelas e instituciones recorran la ciudad en el Bus Educativo. Se pide con un formulario." },
   { tipo: "página", titulo: "Fotos de los recorridos", url: "/galeria", texto: "Fotos de cada salida del Bus Turístico, disponibles durante 7 días." },
+  { tipo: "página", titulo: "Centros culturales", url: "/centros-culturales", texto: "Los centros culturales de la Dirección de Gestión Cultural: dónde quedan, cuántos talleres dictan (la inscripción es en cada centro) y sus próximas actividades." },
+  { tipo: "página", titulo: "Museos", url: "/museos", texto: "Los museos municipales y los demás de la ciudad, con horarios y próximas actividades. Los lunes cierran todos." },
+  { tipo: "página", titulo: "Programas de Gestión Cultural", url: "/programas", texto: "Crear Encuentro (cultura en los barrios y Red de Promotores Culturales) y Cultura Joven, con sus próximas actividades." },
+  { tipo: "página", titulo: "Mapa", url: "/mapa", texto: "Mapa de la ciudad con los lugares del portal y las capas del mapa municipal, con búsqueda." },
 ];
 
 /** Eventos de la agenda que Migue conoce: con fechas en los próximos 120 días o que se repiten cada año. */
@@ -173,8 +191,9 @@ const MODALIDAD_BUS: Record<string, string> = { bus: "en bus", walking: "a pie, 
 
 /**
  * Circuitos y próximas salidas del Bus Turístico, con los cupos que tiene la base EN ESTE MOMENTO.
- * Solo cantidades: nunca nombres, correos ni teléfonos de quienes reservaron. Migue no reserva:
- * ofrece la página /bus-turistico, que es la única que escribe reservas.
+ * Solo cantidades: nunca nombres, correos ni teléfonos de quienes reservaron. Migue no escribe reservas:
+ * las escribe solo el portal (POST /api/tourist-bus/bookings). Cuando la Municipalidad lo prenda, Migue
+ * puede dejar una reserva lista en una tarjeta del chat, que envía el navegador de la persona (MigueTurismo).
  */
 export function fichasDelBus(circuitos: CircuitoMigue[], salidas: SalidaMigue[], ahora = Date.now()): FichaMigue[] {
   const sello = new Intl.DateTimeFormat("es-AR", { timeZone: "America/Argentina/Tucuman", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(ahora);
@@ -191,7 +210,7 @@ export function fichasDelBus(circuitos: CircuitoMigue[], salidas: SalidaMigue[],
       tipo: "circuito del Bus Turístico", titulo: k.nombre, url: "/bus-turistico",
       texto: unir([
         limpio(k.resumen), linea("Modalidad", MODALIDAD_BUS[k.modalidad] ?? k.modalidad), linea("Horario habitual", k.horario), linea("Duración", k.duracion),
-        "Es gratuito con reserva previa en el portal (/bus-turistico). Migue no puede reservar: indicá la página.",
+        "Es gratuito con reserva previa en la página /bus-turistico.",
         propias.length
           ? linea(`Próximas salidas (cupos al ${sello})`, propias.map((s) => `${fecha(s)}: ${cupo(s)}${s.punto ? `, sale de ${limpio(s.punto)}` : ""}`).join("; "))
           : "No hay salidas publicadas en los próximos días para este circuito.",
@@ -228,4 +247,45 @@ export function fichasDeTalleres(
       ]),
     };
   });
+}
+
+/* ---- Programas, alojamientos y filtros ---- */
+
+/** Crear Encuentro y Cultura Joven, con los textos de la página /programas (en español). */
+export function fichasDeProgramas(programas: { nombre: string; bajada: string; detalle?: string }[]): FichaMigue[] {
+  return programas.map((p) => ({
+    tipo: "programa de Gestión Cultural", titulo: p.nombre, url: "/programas",
+    texto: unir([limpio(p.bajada), limpio(p.detalle)]),
+  }));
+}
+
+/**
+ * Los alojamientos de /alojamientos (registro del Ente Tucumán Turismo) en una ficha: nombre, tipo, estrellas,
+ * dirección y teléfono, como los publica la página. Sin correos ni redes: para eso está la página.
+ */
+export function fichaDeAlojamientos(
+  lista: { nombre: string; tipo: string; estrellas?: number; direccion?: string; telefono?: string }[],
+  fuente: string,
+): FichaMigue {
+  const lineas = lista.map((a) =>
+    [limpio(a.nombre), a.tipo + (a.estrellas ? ` ${a.estrellas} estrellas` : ""), limpio(a.direccion), a.telefono ? `tel. ${limpio(a.telefono)}` : ""]
+      .filter(Boolean).join(" — "));
+  return {
+    tipo: "página", titulo: "Alojamientos habilitados", url: "/alojamientos",
+    texto: unir([`Alojamientos habilitados en la ciudad (${limpio(fuente)}). La Municipalidad no recomienda uno sobre otro.`, ...lineas]),
+  };
+}
+
+/** Los valores de los filtros de la agenda, los talleres y el Bus Educativo, para los botones de Migue. */
+export function filtrosParaMigue(f: {
+  categoriasAgenda: { id: string; titulo: string }[];
+  centros: { slug: string; nombre: string }[];
+  disciplinas: { id: string; nombre: string }[];
+  educativo: FiltrosMigue["educativo"];
+}): FiltrosMigue {
+  return {
+    agenda: { categorias: f.categoriasAgenda.filter((k) => k.id).map((k) => ({ id: k.id, titulo: limpio(k.titulo) })) },
+    talleres: { centros: f.centros.map((k) => ({ slug: k.slug, nombre: limpio(k.nombre) })), disciplinas: f.disciplinas },
+    educativo: f.educativo,
+  };
 }

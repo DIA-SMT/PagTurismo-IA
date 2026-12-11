@@ -357,17 +357,21 @@ export function TouristExperience({ idioma }: { idioma: Idioma }) {
     document.getElementById('reserva')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
-  // Desde «Planificá tu visita»: /bus-turistico?salida=ID deja elegida esa salida y lleva al formulario de reserva.
-  // Una sola vez, cuando llegan las salidas; si ya no tiene lugar o no existe, se ve la página como siempre.
+  // Desde «Planificá tu visita» o desde Migue: /bus-turistico?salida=ID deja elegida esa salida y lleva al formulario
+  // de reserva; &personas=N completa además la cantidad (si entra en el cupo). Una sola vez, cuando llegan las
+  // salidas; si ya no tiene lugar o no existe, se ve la página como siempre.
   const salidaDeLaUrl = useRef(false)
   useEffect(() => {
     if (salidaDeLaUrl.current || departuresLoading) return
     salidaDeLaUrl.current = true
-    const pedida = Number(new URLSearchParams(window.location.search).get('salida'))
+    const params = new URLSearchParams(window.location.search)
+    const pedida = Number(params.get('salida'))
     const departure = pedida ? bookableDepartures.find((item) => item.id === pedida) : undefined
     if (!departure) return
+    const personas = Number(params.get('personas'))
+    const entra = Number.isInteger(personas) && personas >= 1 && personas <= Math.min(maximumPeoplePerBooking, departure.remaining)
     setSelectedCircuitKey(getDepartureCircuitKey(departure))
-    setFormData((current) => ({ ...current, departureId: String(departure.id) }))
+    setFormData((current) => ({ ...current, departureId: String(departure.id), ...(entra ? { peopleCount: String(personas) } : {}) }))
     requestAnimationFrame(() => document.getElementById('reserva')?.scrollIntoView({ block: 'start' }))
   }, [bookableDepartures, departuresLoading])
 

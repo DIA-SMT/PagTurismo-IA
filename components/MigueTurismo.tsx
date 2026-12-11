@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { EVENTO_ABRIR_MIGUE, MIGUE_URL } from "./AbrirMigue";
 import { useIdioma, useTextos, Vinculo } from "./i18n/Idioma";
+import { TarjetaReservaBus, type AccionReservaBus, type ResultadoReserva } from "./TarjetaReservaBus";
 
 /**
  * Migue, el asistente de la Municipalidad, en el sitio de turismo: un botón en la esquina
@@ -21,10 +22,39 @@ import { useIdioma, useTextos, Vinculo } from "./i18n/Idioma";
  *
  * La dirección del backend sale de MIGUE_URL (components/AbrirMigue): en producción es la de la
  * Municipalidad salvo que NEXT_PUBLIC_MIGUE_URL diga otra cosa.
+ *
+ * Acciones que puede traer una respuesta (las arma y controla Migue; acá solo se muestran):
+ *   navegar       botón a una página del sitio, con filtros si los tiene (/agenda?cuando=finde)
+ *   calendario    descarga el .ics de un evento (/api/agenda/<slug>/ics)
+ *   reservar_bus  tarjeta para reservar el Bus Turístico ahí mismo (TarjetaReservaBus): la manda el
+ *                 navegador a la API de reservas del sitio. Migue la ofrece solo cuando la Municipalidad
+ *                 lo habilita de su lado; este chat no necesita cambios para eso.
+ * A Migue se le manda además la página que se está viendo (sin tokens) y, en el mensaje siguiente a
+ * una tarjeta, cómo terminó, solo como código ("ok", "NO_CAPACITY"…): nunca los datos de la persona.
  */
 
-type Accion = { tipo: "navegar"; ruta: string; etiqueta: string };
-type Mensaje = { rol: "usuario" | "migue"; texto: string; acciones?: Accion[]; error?: boolean };
+type AccionNavegar = { tipo?: "navegar"; ruta: string; etiqueta: string };
+type AccionCalendario = { tipo: "calendario"; ruta: string; etiqueta: string };
+type Accion = AccionNavegar | AccionCalendario | AccionReservaBus;
+type Mensaje = {
+  rol: "usuario" | "migue";
+  texto: string;
+  acciones?: Accion[];
+  error?: boolean;
+  /** La tarjeta de reserva de este mensaje ya terminó (con este resultado): no se vuelve a mostrar. */
+  tarjeta?: ResultadoReserva;
+};
+type Evento = { tipo: "reserva_bus"; resultado: ResultadoReserva };
+
+/** La página que se está viendo, sin consulta y sin tokens (/reserva/<token> → /reserva). */
+function paginaActual(): string {
+  const ruta = window.location.pathname.slice(0, 160);
+  const m = /^(\/(?:(?:en|pt)\/)?(?:reserva|booking|galeria|gallery|bicitour))(\/|$)/.exec(ruta);
+  return m ? m[1] : ruta;
+}
+
+/** Solo direcciones del mismo sitio: Migue ya las controla, esto es una segunda red. */
+const esRutaInterna = (ruta: unknown): ruta is string => typeof ruta === "string" && ruta.startsWith("/") && !ruta.startsWith("//");
 
 const CLAVE_SESION = "migue-turismo-sesion";
 const CLAVE_CHARLA = "migue-turismo-charla";
@@ -84,6 +114,8 @@ export function MigueTurismo() {
   const [texto, setTexto] = useState("");
   const [esperando, setEsperando] = useState(false);
   const sesion = useRef("");
+  // Cómo terminó la última tarjeta: viaja con el mensaje siguiente y se borra.
+  const evento = useRef<Evento | null>(null);
   const lista = useRef<HTMLDivElement>(null);
   const campo = useRef<HTMLTextAreaElement>(null);
   const boton = useRef<HTMLButtonElement>(null);
@@ -128,15 +160,17 @@ export function MigueTurismo() {
     setMensajes((m) => [...m, { rol: "usuario", texto: limpio }]);
     setEsperando(true);
     try {
+      const novedad = evento.current;
       const r = await fetch(`${MIGUE_URL}/api/turismo/chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mensaje: limpio, sessionId: sesion.current, idioma }),
+        body: JSON.stringify({ mensaje: limpio, sessionId: sesion.current, idioma, pagina: paginaActual(), ...(novedad ? { evento: novedad } : {}) }),
       });
       const datos = await r.json().catch(() => ({}));
       if (!r.ok || typeof datos.respuesta !== "string") {
         throw new Error(t.error);
       }
+      if (evento.current === novedad) evento.current = null;
       setMensajes((m) => [...m, { rol: "migue", texto: datos.respuesta, acciones: Array.isArray(datos.acciones) ? datos.acciones : [] }]);
     } catch (e) {
       const aviso = e instanceof TypeError ? t.sinConexion : t.error;
@@ -149,8 +183,21 @@ export function MigueTurismo() {
   const reiniciar = () => {
     sesion.current = nuevoId();
     guardar(CLAVE_SESION, sesion.current);
+    evento.current = null;
     setMensajes([]);
     campo.current?.focus();
+  };
+
+  // La tarjeta de reserva del mensaje `i` terminó: se cierra, el resultado se muestra en la charla y
+  // Migue se entera con el próximo mensaje (solo el código).
+  const terminarTarjeta = useCallback((i: number, resultado: ResultadoReserva, texto: string) => {
+    evento.current = { tipo: "reserva_bus", resultado };
+    setMensajes((m) => [...m.map((x, j) => (j === i ? { ...x, tarjeta: resultado } : x)), { rol: "migue", texto }]);
+    campo.current?.focus();
+  }, []);
+
+  const cerrarEnCelular = () => {
+    if (window.matchMedia("(max-width: 560px)").matches) setAbierto(false);
   };
 
   if (!MIGUE_URL) return null;
@@ -190,16 +237,32 @@ export function MigueTurismo() {
             {mensajes.map((m, i) => (
               <div key={i} className={`migue__msj migue__msj--${m.rol}${m.error ? " migue__msj--error" : ""}`}>
                 <p><ConEnlaces texto={m.texto} /></p>
-                {m.acciones && m.acciones.length > 0 && (
+                {m.acciones && m.acciones.some((a) => a.tipo !== "reservar_bus") && (
                   <div className="migue__acciones">
-                    {m.acciones.map((a) => (
-                      <Vinculo key={a.ruta} href={a.ruta} onClick={() => { if (window.matchMedia("(max-width: 560px)").matches) setAbierto(false); }}>
-                        {a.etiqueta}
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.2 5.3 19.9 12l-6.7 6.7-1.4-1.4 4.3-4.3H4v-2h12.1l-4.3-4.3z" /></svg>
-                      </Vinculo>
-                    ))}
+                    {m.acciones.map((a) => {
+                      if (a.tipo === "calendario") {
+                        if (!esRutaInterna(a.ruta) || !a.ruta.startsWith("/api/agenda/")) return null;
+                        return (
+                          <a key={a.ruta} href={a.ruta} download>
+                            {a.etiqueta}
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2V2h-2v2H9V2zM5 9h14v11H5zm6 2v3H8v2h3v3h2v-3h3v-2h-3v-3z" /></svg>
+                          </a>
+                        );
+                      }
+                      if (a.tipo === "reservar_bus" || (a.tipo ?? "navegar") !== "navegar" || !esRutaInterna(a.ruta)) return null;
+                      return (
+                        <Vinculo key={a.ruta} href={a.ruta} onClick={cerrarEnCelular}>
+                          {a.etiqueta}
+                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.2 5.3 19.9 12l-6.7 6.7-1.4-1.4 4.3-4.3H4v-2h12.1l-4.3-4.3z" /></svg>
+                        </Vinculo>
+                      );
+                    })}
                   </div>
                 )}
+                {!m.tarjeta && m.acciones?.filter((a): a is AccionReservaBus => a.tipo === "reservar_bus" && Number.isInteger(a.salida)).slice(0, 1).map((a) => (
+                  <TarjetaReservaBus key={a.salida} accion={a} idioma={idioma} alTerminar={(resultado, texto) => terminarTarjeta(i, resultado, texto)} />
+                ))}
+                {m.tarjeta === "ok" && <p className="migue__tarjeta-hecha">{t.reserva.hecha}</p>}
               </div>
             ))}
             {esperando && (

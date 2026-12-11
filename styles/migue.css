@@ -165,6 +165,38 @@
 .migue__acciones a:hover { text-decoration: underline; }
 .migue__acciones svg { width: 16px; height: 16px; fill: currentColor; }
 
+/* ---- Tarjeta de reserva del Bus Turístico (TarjetaReservaBus) ---- */
+.migue__tarjeta {
+  display: grid;
+  gap: var(--sp-2);
+  margin-top: var(--sp-2);
+  padding: var(--sp-3);
+  border: 1px solid var(--c-borde-objeto);
+  border-radius: var(--r-lg);
+  background: var(--c-tinte-azul);
+  color: var(--c-ink);
+}
+.migue__tarjeta p { margin: 0; }
+.migue__tarjeta-titulo { font-size: var(--fs-xs, 0.8rem); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--c-ink-soft); }
+.migue__tarjeta-datos { margin: 0; padding-left: 1.1rem; }
+.migue__campo { display: grid; gap: 2px; }
+.migue__campo label { font-size: var(--fs-sm); font-weight: 600; }
+.migue__campo input {
+  min-height: 42px;
+  padding: var(--sp-2);
+  border: 1px solid var(--c-borde-campo);
+  border-radius: var(--r-md, 8px);
+  background: var(--c-blanco);
+  color: var(--c-ink);
+  font: inherit;
+  font-size: 16px; /* sin zoom en iPhone */
+}
+.migue__campo input[aria-invalid="true"] { border-color: var(--c-error); }
+.migue__campo-error { color: var(--c-error); font-size: var(--fs-sm); }
+.migue__tarjeta-botones { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.migue__tarjeta-botones .boton { min-height: 2.5rem; padding: 0.5rem 1rem; }
+.migue__tarjeta-hecha { margin-top: var(--sp-2) !important; font-weight: 700; color: var(--c-azul-700); }
+
 .migue__escribiendo { display: flex; gap: 4px; padding: var(--sp-3); }
 .migue__escribiendo span {
   width: 7px;

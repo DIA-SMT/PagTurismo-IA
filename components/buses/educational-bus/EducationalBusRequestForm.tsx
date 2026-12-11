@@ -17,6 +17,7 @@ import {
   gradeYearOptions,
   initialEducationalBusRequestFormData,
   institutionTypeOptions,
+  isPastBusinessDate,
   maximumStudentCount,
   minimumStudentCount,
   preferredShiftOptions,
@@ -297,6 +298,28 @@ export function EducationalBusRequestForm() {
       }
       return current
     })
+  }, [circuitChoices])
+
+  // Desde Migue: /bus-educativo?circuito=X&fecha=AAAA-MM-DD&turno=manana deja el formulario precargado. Se aplica una
+  // vez, cuando el circuito figura en el catálogo; la fecha y el turno se limpian solos si no están disponibles
+  // (los efectos de disponibilidad de abajo), así que nunca se manda algo que el formulario no aceptaría.
+  const pedidoDeLaUrl = useRef<{ circuito: string; fecha: string; turno: string } | null | undefined>(undefined)
+  useEffect(() => {
+    if (pedidoDeLaUrl.current === undefined) {
+      const params = new URLSearchParams(window.location.search)
+      const circuito = params.get('circuito') || ''
+      pedidoDeLaUrl.current = circuito ? { circuito, fecha: params.get('fecha') || '', turno: params.get('turno') || '' } : null
+    }
+    const pedido = pedidoDeLaUrl.current
+    if (!pedido || !circuitChoices.some((choice) => choice.value === pedido.circuito)) return
+    pedidoDeLaUrl.current = null
+    const fecha = /^\d{4}-\d{2}-\d{2}$/.test(pedido.fecha) && !isPastBusinessDate(pedido.fecha) ? pedido.fecha : ''
+    const turno = fecha && preferredShiftOptions.some((option) => option.value === pedido.turno) ? (pedido.turno as PreferredShift) : ''
+    setFormData((current) => ({ ...current, circuit: pedido.circuito, requestedDate: fecha, preferredShift: turno }))
+    if (fecha) {
+      setCurrentWeekStartKey(getWeekStartDateKey(fecha))
+      setCurrentMonthKey(getMonthKeyFromDateKey(fecha))
+    }
   }, [circuitChoices])
   const formCardRef = useRef<HTMLDivElement | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
