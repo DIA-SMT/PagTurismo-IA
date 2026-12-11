@@ -73,6 +73,7 @@ export async function GET() {
     centros: CENTROS_TALLERES,
     disciplinas: DISCIPLINAS.map((id) => ({ id, nombre: textosTalleres.es.disciplinas[id] })),
     educativo,
+    temasPlanifica: contenido.categorias.map((k) => ({ id: k.id, titulo: k.titulo })),
   });
   return NextResponse.json(datos, {
     headers: {
