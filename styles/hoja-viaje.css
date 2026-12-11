@@ -1,0 +1,167 @@
+/* ---- Hoja de viaje: la visita de «Planificá tu visita» para imprimir o guardar en PDF ----
+   En pantalla no se ve. Al imprimir, si la página la tiene, es lo único que sale (ni encabezado, ni
+   pie, ni el resto de la página). Colores fijos, en claro aunque el sitio esté en tema oscuro.
+   En pantalla queda armada fuera de la vista (no display: none): así el navegador ya bajó las imágenes
+   cuando se abre el diálogo de impresión. visibility: hidden la saca también de los lectores de pantalla. */
+.hoja { position: fixed; top: 0; left: -400vw; width: 186mm; visibility: hidden; pointer-events: none; }
+
+@page hoja {
+  size: A4;
+  margin: 12mm 12mm 14mm;
+  @bottom-right { content: counter(page) " / " counter(pages); color: #5B6B80; font-family: "DM Sans", sans-serif; font-size: 8pt; font-weight: 600; }
+}
+
+@media print {
+  html, body { background: #fff !important; }
+  body:has(> .hoja) > :not(.hoja) { display: none !important; }
+  body:has(> .hoja) { margin: 0; padding: 0; }
+
+  .hoja {
+    page: hoja;
+    position: static;
+    width: auto;
+    visibility: visible;
+    color: #1F2A3A;
+    font-family: var(--f-sans, "DM Sans", sans-serif);
+    font-size: 9.5pt;
+    line-height: 1.45;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .hoja * { box-sizing: border-box; }
+  .hoja h1, .hoja h2, .hoja h3 { margin: 0; font-family: var(--f-titulos, "Outfit", sans-serif); color: #0A2E6E; text-wrap: balance; }
+  .hoja p, .hoja ul, .hoja ol, .hoja figure { margin: 0; }
+  .hoja a { color: inherit; text-decoration: none; }
+  .hoja svg { flex: none; }
+
+  /* Portada: la franja azul con el logo, el título y dos stickers. */
+  .hoja__portada {
+    position: relative;
+    display: flex;
+    min-height: 74mm;
+    padding: 8mm 9mm 8mm;
+    overflow: hidden;
+    border-radius: 6mm;
+    background: linear-gradient(135deg, #0066FF 0%, #0052CC 55%, #0A2E6E 100%);
+    color: #fff;
+  }
+  .hoja__portada::before { content: ""; position: absolute; top: -26mm; right: -18mm; width: 86mm; height: 86mm; border-radius: 50%; background: #F4DC00; opacity: 0.95; }
+  .hoja__portada::after { content: ""; position: absolute; bottom: -30mm; right: 46mm; width: 60mm; height: 60mm; border-radius: 50%; background: rgb(255 255 255 / 0.1); }
+  .hoja__portada-texto { position: relative; z-index: 1; width: 64%; }
+  .hoja__logo { display: block; width: auto; height: 10mm; margin-bottom: 6mm; }
+  .hoja__kicker { color: #F4DC00; font-size: 8pt; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; }
+  .hoja h1 { margin-top: 1.5mm; color: #fff; font-size: 22pt; line-height: 1.08; letter-spacing: -0.015em; }
+  .hoja__resumen { margin-top: 3mm; color: rgb(255 255 255 / 0.9); font-size: 9.5pt; }
+  .hoja__datos { display: flex; flex-wrap: wrap; gap: 2mm; margin-top: 4.5mm !important; padding: 0; list-style: none; }
+  .hoja__datos li { display: inline-flex; align-items: center; gap: 1.5mm; padding: 1mm 3mm; border-radius: 99px; background: rgb(255 255 255 / 0.16); font-size: 8.5pt; font-weight: 700; }
+  .hoja__stickers { position: absolute; z-index: 1; top: 0; right: 0; bottom: 0; width: 38%; }
+  .hoja__sticker { position: absolute; width: auto; filter: drop-shadow(0 1.5mm 2mm rgb(0 0 0 / 0.28)); }
+  .hoja__sticker--1 { top: 9mm; right: 5mm; height: 34mm; transform: rotate(-7deg); }
+  .hoja__sticker--2 { bottom: 5mm; right: 30mm; height: 33mm; transform: rotate(6deg); }
+  .hoja__ia { display: flex; gap: 1.5mm; align-items: flex-start; margin: 3mm 2mm 0 !important; color: #5B6B80; font-size: 8pt; }
+  .hoja__ia svg { margin-top: 0.4mm; color: #0066FF; }
+
+  /* Cada día: los que siguen al primero arrancan en una hoja nueva. */
+  .hoja__dia { margin-top: 7mm; }
+  .hoja__dia + .hoja__dia { break-before: page; margin-top: 0; }
+  .hoja__dia-cabecera {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 4mm;
+    align-items: center;
+    padding: 4mm 26mm 4mm 4mm;
+    border-radius: 5mm;
+    background: #EAF3FF;
+    break-after: avoid;
+  }
+  .hoja__dia-numero {
+    display: grid; place-items: center;
+    width: 13mm; height: 13mm;
+    border-radius: 50%;
+    background: #F4DC00;
+    color: #0A2E6E;
+    font-family: var(--f-titulos, "Outfit", sans-serif);
+    font-size: 19pt; font-weight: 800; line-height: 1;
+    box-shadow: 0 0 0 1.2mm #fff;
+  }
+  .hoja__dia-etiqueta { color: #0052CC; font-size: 7.5pt; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; }
+  .hoja__dia h2 { font-size: 15pt; line-height: 1.15; }
+  .hoja__dia h2::first-letter { text-transform: uppercase; }
+  .hoja__dia-titulo { margin-top: 0.5mm !important; color: #33475B; font-size: 9.5pt; font-weight: 600; }
+  .hoja__clima { display: flex; gap: 2mm; align-items: center; max-width: 52mm; padding: 2mm 3mm; border-radius: 3mm; background: #fff; color: #0A2E6E; font-size: 8pt; font-weight: 600; line-height: 1.3; }
+  .hoja__clima svg { color: #0066FF; }
+  .hoja__dia-sticker { position: absolute; right: -2mm; top: 50%; width: 27mm; height: auto; transform: translateY(-50%) rotate(5deg); filter: drop-shadow(0 1mm 1.5mm rgb(0 0 0 / 0.22)); }
+  .hoja__alerta { display: flex; gap: 2mm; align-items: center; margin-top: 3mm !important; padding: 2mm 3.5mm; border-radius: 3mm; background: #FFF4D6; color: #6B4A00; font-size: 8.5pt; font-weight: 700; }
+
+  /* El mapa del día: las calles (teselas), el camino a pie y las paradas numeradas como en la página. */
+  .hoja__mapa { margin-top: 4mm !important; overflow: hidden; border: 0.3mm solid #D9E9FF; border-radius: 4mm; background: #EEF2F6; break-inside: avoid; }
+  .hoja__mapa svg { display: block; width: 100%; height: auto; }
+  .hoja__mapa figcaption { display: flex; flex-wrap: wrap; gap: 1mm 3mm; padding: 2mm 4mm; border-top: 0.3mm solid #D9E9FF; background: #fff; color: #5B6B80; font-size: 8pt; }
+  .hoja__mapa figcaption strong { color: #0A2E6E; }
+  .hoja__marca circle { fill: #0066FF; stroke: #fff; stroke-width: 3.5; filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.45)); }
+  .hoja__marca text { fill: #fff; font-family: "DM Sans", sans-serif; font-size: 14px; font-weight: 800; }
+  .hoja__marca--inicio circle { fill: #0A8A4A; }
+  .hoja__marca--fin circle { fill: #1C2A5E; }
+  .hoja__marca--base circle { fill: #fff; stroke: #0066FF; stroke-width: 3; }
+  .hoja__marca--base path { fill: #0066FF; }
+  .hoja__creditos { margin-left: auto; font-size: 7pt; }
+
+  /* La línea del día: momento, riel con el número de la parada y la tarjeta. */
+  .hoja__actividades { margin-top: 3mm !important; padding: 0; list-style: none; }
+  .hoja__actividad { display: grid; grid-template-columns: 21mm 9mm minmax(0, 1fr); break-inside: avoid; }
+  .hoja__momento { display: grid; align-content: start; gap: 0.5mm; padding-top: 3.2mm; color: #33475B; font-size: 8pt; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; }
+  .hoja__momento svg { margin-bottom: 0.5mm; color: #0066FF; }
+  .hoja__momento strong { color: #0A2E6E; font-size: 10pt; letter-spacing: 0; text-transform: none; }
+  .hoja__riel { position: relative; display: flex; justify-content: center; }
+  .hoja__riel::before { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; border-left: 0.6mm dotted #7AB0FF; }
+  .hoja__actividad:first-child .hoja__riel::before { top: 4mm; }
+  .hoja__actividad:last-child .hoja__riel::before { bottom: auto; height: 4mm; }
+  .hoja__numero, .hoja__punto { position: relative; display: grid; place-items: center; margin-top: 2.6mm; border-radius: 50%; }
+  .hoja__numero { width: 6.5mm; height: 6.5mm; background: #0066FF; color: #fff; font-size: 8.5pt; font-weight: 800; line-height: 1; box-shadow: 0 0 0 0.8mm #fff; }
+  .hoja__numero--inicio { background: #0A8A4A; }
+  .hoja__numero--fin { background: #1C2A5E; }
+  .hoja__punto { width: 3mm; height: 3mm; margin-top: 4.4mm; background: #7AB0FF; box-shadow: 0 0 0 0.8mm #fff; }
+  .hoja__contenido { padding-bottom: 2.5mm; }
+  .hoja__tramo { display: flex; gap: 1.5mm; align-items: center; margin: 0.5mm 0 1.5mm !important; color: #5B6B80; font-size: 7.8pt; font-style: italic; }
+  .hoja__tramo--lejos { color: #8A5A00; }
+  .hoja__tarjeta { padding: 2.6mm 3.5mm 3mm; border: 0.3mm solid #D9E9FF; border-left: 1.4mm solid var(--tono, #0066FF); border-radius: 3mm; background: #fff; }
+  .hoja__tarjeta h3 { margin-top: 0.8mm; font-size: 11pt; line-height: 1.2; }
+  .hoja__tarjeta h3 a { color: #0A2E6E; }
+  .hoja__tarjeta > p:not(.hoja__tipo) { margin-top: 1mm !important; color: #33475B; font-size: 8.8pt; }
+  .hoja__tipo { display: flex; flex-wrap: wrap; gap: 1.5mm; }
+  .hoja__tipo span { display: inline-flex; align-items: center; gap: 1mm; padding: 0.4mm 2.2mm; border-radius: 99px; background: var(--tono-fondo, #E6F0FF); color: var(--tono-texto, #0A3D91); font-size: 6.8pt; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+  .hoja__tipo .hoja__aire-libre { background: #FFF4D6; color: #6B4A00; }
+  .hoja__tarjeta--lugar { --tono: #0066FF; --tono-fondo: #E6F0FF; --tono-texto: #0A3D91; }
+  .hoja__tarjeta--bus { --tono: #0066FF; --tono-fondo: #E6F0FF; --tono-texto: #0A3D91; }
+  .hoja__tarjeta--experiencia, .hoja__tarjeta--evento { --tono: #7B5BE6; --tono-fondo: #F0ECFD; --tono-texto: #4C2A9E; }
+  .hoja__tarjeta--recorrido, .hoja__tarjeta--escapada { --tono: #1BA05A; --tono-fondo: #E7F6EE; --tono-texto: #0E5F37; }
+  .hoja__tarjeta--sabor { --tono: #E0A800; --tono-fondo: #FFF7CC; --tono-texto: #5E4A00; }
+  .hoja__tarjeta .hoja__horario { display: flex; gap: 1.5mm; align-items: center; margin-top: 1.5mm !important; padding: 1mm 2.5mm; border-radius: 2mm; background: #FFF4D6; color: #6B4A00; font-size: 8pt; font-weight: 700; }
+  .hoja__libre { margin-top: 4mm !important; padding: 4mm; border-radius: 3mm; background: #F5F9FF; color: #33475B; text-align: center; }
+  .hoja__vuelta { display: flex; gap: 1.5mm; align-items: center; margin: 0 0 0 30mm !important; color: #5B6B80; font-size: 7.8pt; font-style: italic; }
+
+  /* El cierre: consejos, dónde alojarse y el QR para llevarla en el celular. */
+  .hoja__cierre { margin-top: 7mm; }
+  .hoja__cierre > section { break-inside: avoid; }
+  .hoja__cierre > section + section { margin-top: 5mm; }
+  .hoja__cierre h2 { display: flex; gap: 2mm; align-items: center; font-size: 12.5pt; }
+  .hoja__cierre h2 svg { color: #0066FF; }
+  .hoja__consejos { padding: 4.5mm 5mm; border-radius: 4mm; background: #FFF7D1; }
+  .hoja__consejos h2 svg { color: #B38F00; }
+  .hoja__consejos ul { display: grid; gap: 1.8mm; margin-top: 2.5mm !important; padding: 0; list-style: none; counter-reset: consejo; }
+  .hoja__consejos li { position: relative; padding-left: 7mm; counter-increment: consejo; }
+  .hoja__consejos li::before { content: counter(consejo); position: absolute; left: 0; top: 0.2mm; display: grid; place-items: center; width: 4.8mm; height: 4.8mm; border-radius: 50%; background: #F4DC00; color: #0A2E6E; font-size: 7.5pt; font-weight: 800; }
+  .hoja__alojamientos ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2.5mm; margin-top: 2.5mm !important; padding: 0; list-style: none; }
+  .hoja__alojamientos li { display: grid; gap: 0.5mm; padding: 2.5mm 3.5mm; border: 0.3mm solid #D9E9FF; border-radius: 3mm; font-size: 8.3pt; color: #5B6B80; }
+  .hoja__alojamientos li strong { color: #0A2E6E; font-size: 9.5pt; }
+  .hoja__llevala { position: relative; display: flex; gap: 5mm; align-items: center; min-height: 36mm; padding: 5mm 48mm 5mm 5mm; overflow: hidden; border-radius: 4mm; background: #0A2E6E; color: #fff; }
+  .hoja__llevala h2 { color: #F4DC00; }
+  .hoja__llevala p { margin-top: 1mm !important; color: rgb(255 255 255 / 0.9); font-size: 9pt; }
+  .hoja__llevala a { display: inline-block; margin-top: 1.5mm; color: #B3D2FF; font-size: 7.8pt; word-break: break-all; }
+  .hoja__qr { flex: none; display: block; width: 28mm; height: 28mm; padding: 2mm; border-radius: 2.5mm; background: #fff; }
+  .hoja__qr svg { display: block; width: 100%; height: 100%; }
+  .hoja__llevala-sticker { position: absolute; right: -3mm; bottom: -2mm; width: 50mm; height: auto; transform: rotate(-4deg); }
+  .hoja__firma { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1mm 4mm; margin-top: 4mm !important; padding-top: 2.5mm; border-top: 0.3mm solid #D9E9FF; color: #5B6B80; font-size: 7.5pt; }
+  .hoja__firma span:first-child { color: #0A2E6E; font-weight: 700; }
+}

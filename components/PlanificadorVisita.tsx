@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { createPortal, flushSync } from "react-dom";
 
+import { HojaDeViaje } from "./HojaDeViaje";
 import { Icono } from "./Iconos";
 import { MapaDelDia, enlaceComoLlegar } from "./MapaDelDia";
 import { Vinculo as Link, useIdioma } from "@/components/i18n/Idioma";
@@ -12,6 +14,7 @@ import type { planificador } from "@/lib/i18n/textos/planificador";
 import { alertaDelDia } from "@/lib/clima";
 import type { ActividadPlan, Compania, DiaPlan, Momento, Plan, Ritmo } from "@/lib/planificador";
 import { calendarioDeLaVisita } from "@/lib/planificador-calendario";
+import type { Teselas } from "@/lib/planificador-hoja";
 import {
   LEJOS_METROS, distanciaTexto, duracionTexto, paradasDelDia, textoDePuntos, type Base, type Parada, type Punto, type RecorridoAPie,
 } from "@/lib/recorrido-a-pie";
@@ -43,6 +46,28 @@ type Respuestas = {
   primeraVez: boolean | null; dias: number; llegada: string; compania: Compania; ritmo: Ritmo;
   intereses: string[]; gustos: string; movilidadReducida: boolean;
 };
+
+/**
+ * Espera a que carguen las imágenes de la hoja impresa (stickers y calles del mapa), hasta un límite: la
+ * impresión toma lo que ya está en pantalla. Devuelve cuántas teselas del mapa cargaron y cuántas fallaron.
+ */
+async function precargarHoja(limite = 6000): Promise<{ teselas: number; fallidas: number }> {
+  const hoja = document.querySelector(".hoja");
+  if (!hoja) return { teselas: 0, fallidas: 0 };
+  const fuentes = [
+    ...[...hoja.querySelectorAll("img")].map((i) => ({ src: i.src, tesela: false })),
+    ...[...hoja.querySelectorAll("image")].map((i) => ({ src: i.getAttribute("href") ?? "", tesela: true })),
+  ].filter((x) => x.src);
+  const cuenta = { teselas: 0, fallidas: 0 };
+  const cargar = ({ src, tesela }: { src: string; tesela: boolean }) => new Promise<void>((listo) => {
+    const img = new Image();
+    img.onload = () => { if (tesela) cuenta.teselas++; listo(); };
+    img.onerror = () => { if (tesela) cuenta.fallidas++; listo(); };
+    img.src = src;
+  });
+  await Promise.race([Promise.all(fuentes.map(cargar)), new Promise((listo) => setTimeout(listo, limite))]);
+  return cuenta;
+}
 
 const sumarDia = (dia: string, n: number) => {
   const [a, m, d] = dia.split("-").map(Number);
@@ -133,6 +158,10 @@ export function PlanificadorVisita({ t, cielo, alojamientos = [], temas, hoy, co
   const [vencida, setVencida] = useState(false);
   const [puedeCompartir, setPuedeCompartir] = useState(false);
   const [origen, setOrigen] = useState("");
+  // Para la hoja impresa: el QR que abre esta misma visita en el celular.
+  const [qr, setQr] = useState<{ url: string; svg: string } | null>(null);
+  const [preparando, setPreparando] = useState(false);
+  const [teselas, setTeselas] = useState<Teselas>("osm");
   useEffect(() => {
     setPuedeCompartir(typeof navigator.share === "function");
     setOrigen(window.location.origin);
@@ -205,6 +234,7 @@ export function PlanificadorVisita({ t, cielo, alojamientos = [], temas, hoy, co
   const guardar = (nuevo: Plan, respuestas = r, opino = opinion) => {
     setPlan(nuevo);
     setEnlace("");
+    setQr(null);
     try { localStorage.setItem(GUARDADO, JSON.stringify({ plan: nuevo, respuestas, opinion: opino ?? undefined })); } catch { /* sin almacenamiento */ }
   };
 
@@ -288,18 +318,27 @@ export function PlanificadorVisita({ t, cielo, alojamientos = [], temas, hoy, co
     }).catch(() => { /* si no llega, no molesta */ });
   }
 
-  /** El enlace a la visita completa: se guarda en el servidor (la misma visita, el mismo enlace) y se copia. */
+  /** Guarda la visita en el servidor y devuelve su enlace (la misma visita, el mismo enlace), o null si no se pudo. */
+  async function crearEnlace(visita: Plan): Promise<string | null> {
+    try {
+      const respuesta = await fetch("/api/planifica/compartir", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ plan: visita }),
+      });
+      const datos = (await respuesta.json()) as { id?: string };
+      return respuesta.ok && datos.id ? `${window.location.origin}${localizarRuta(`/planifica?visita=${datos.id}`, idioma)}` : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** El enlace a la visita completa, para copiarlo. */
   async function copiarEnlace() {
     if (!plan || creandoEnlace) return;
     setCreandoEnlace(true);
     setAnuncio("");
     try {
-      const respuesta = await fetch("/api/planifica/compartir", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ plan }),
-      });
-      const datos = (await respuesta.json()) as { id?: string };
-      if (!respuesta.ok || !datos.id) { setAnuncio(t.enlace.error); return; }
-      const url = `${window.location.origin}${localizarRuta(`/planifica?visita=${datos.id}`, idioma)}`;
+      const url = await crearEnlace(plan);
+      if (!url) { setAnuncio(t.enlace.error); return; }
       setEnlace(url);
       try { await navigator.clipboard.writeText(url); setAnuncio(t.enlace.copiado); } catch { setAnuncio(t.enlace.etiqueta); }
     } catch {
@@ -307,6 +346,35 @@ export function PlanificadorVisita({ t, cielo, alojamientos = [], temas, hoy, co
     } finally {
       setCreandoEnlace(false);
     }
+  }
+
+  /**
+   * «Guardar en PDF o imprimir»: antes de abrir el diálogo, el QR con el enlace de la visita para la hoja impresa.
+   * Si el enlace no se puede crear, la hoja sale igual (con la dirección del planificador en lugar del código).
+   */
+  async function imprimir() {
+    if (!plan || preparando) return;
+    let codigo = qr;
+    if (!codigo) {
+      setPreparando(true);
+      const url = enlace || (await crearEnlace(plan));
+      if (url) {
+        try {
+          const { toString } = await import("qrcode");
+          codigo = { url, svg: await toString(url, { type: "svg", margin: 0, errorCorrectionLevel: "M", color: { dark: "#0A2E6Eff", light: "#ffffff00" } }) };
+        } catch { /* sin código: la hoja lleva la dirección */ }
+      }
+      flushSync(() => setQr(codigo));
+    }
+    // Las calles del mapa: si OpenStreetMap no carga en esta red, las de CARTO (como en los mapas del sitio).
+    setPreparando(true);
+    const cargadas = await precargarHoja();
+    if (teselas === "osm" && cargadas.teselas === 0 && cargadas.fallidas > 0) {
+      flushSync(() => setTeselas("carto"));
+      await precargarHoja();
+    }
+    setPreparando(false);
+    window.print();
   }
 
   /** Arma una visita propia: si venía de un enlace compartido, el enlace se saca de la dirección. */
@@ -467,8 +535,8 @@ export function PlanificadorVisita({ t, cielo, alojamientos = [], temas, hoy, co
               <Icono nombre="calendario" tamano={18} /> {t.calendario}
             </button>
             <span id={`${id}-calendario`} hidden>{t.calendarioAyuda}</span>
-            <button type="button" className="boton boton--claro" onClick={() => window.print()}>
-              <Icono nombre="descarga" tamano={18} /> {t.imprimir}
+            <button type="button" className="boton boton--claro" onClick={imprimir} disabled={preparando}>
+              <Icono nombre="descarga" tamano={18} /> {preparando ? t.hoja.preparando : t.imprimir}
             </button>
           </div>
         </div>
@@ -658,6 +726,11 @@ export function PlanificadorVisita({ t, cielo, alojamientos = [], temas, hoy, co
             </ul>
             <Link className="enlace-flecha" href="/alojamientos">{t.alojarse.verTodos}</Link>
           </div>
+        )}
+        {origen && createPortal(
+          <HojaDeViaje plan={plan} t={t} cielo={cielo} idioma={idioma} recorridos={recorridos} qr={qr} teselas={teselas}
+            enSitio={(url) => enSitio(url, idioma, origen)} fechaLarga={fechaLarga} />,
+          document.body,
         )}
       </section>
     );
