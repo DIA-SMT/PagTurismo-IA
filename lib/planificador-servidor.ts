@@ -67,7 +67,7 @@ export async function guardarVisitaCompartida(cuerpo: unknown): Promise<{ id: st
   const vence = sumarDias(plan.dias.at(-1)!.fecha, DIAS_DESPUES);
   try {
     await consultar({ rol: "servicio" },
-      "insert into public.planificador_compartida (id, vence, plan) values ($1, $2, $3::jsonb) on conflict (id) do nothing", [id, vence, texto]);
+      "insert into public.planificador_compartida (id, vence, plan) values ($1, $2, $3::text::jsonb) on conflict (id) do nothing", [id, vence, texto]);
     return { id };
   } catch (e) {
     console.error("Planificador: no se pudo guardar la visita compartida.", e instanceof Error ? e.message : e);
