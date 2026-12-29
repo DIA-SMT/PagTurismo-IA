@@ -113,7 +113,7 @@ Español sin prefijo; `en` y `pt` con la primera sección traducida (`lib/i18n/c
 | `/educativo` (bus) | `/bus-educativo` |
 | `/fotos/<token de 48 hex>` (QR impresos) | `/galeria/<token>` |
 | `/login`, `/update-password` (bus) | `/admin/ingresar` |
-| Dominio `busturistico.smt.gob.ar/*` | nginx → `turismo.smt.gob.ar` con la tabla de arriba |
+| Dominio `busturistico.smt.gob.ar/*` | nginx → `cultura.smt.gob.ar` con la tabla de arriba |
 
 `/admin` queda fuera del i18n. `/fotos/*.webp` sigue siendo la carpeta de fotos estáticas del portal: el
 proxy solo redirige rutas `/fotos/<48 caracteres hex>`.

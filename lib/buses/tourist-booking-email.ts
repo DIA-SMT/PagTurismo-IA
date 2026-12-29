@@ -21,7 +21,7 @@ export function isBookingEmailConfigured() {
 }
 
 // Los enlaces de los correos («Mi reserva») van al portal. PUBLIC_SITE_URL queda por compatibilidad.
-const publicSiteUrl = () => process.env.PUBLIC_SITE_URL || process.env.SITIO_URL || 'https://turismo.smt.gob.ar'
+const publicSiteUrl = () => process.env.PUBLIC_SITE_URL || process.env.SITIO_URL || 'https://cultura.smt.gob.ar'
 
 interface BookingEmailCopy {
   subject: (title: string) => string

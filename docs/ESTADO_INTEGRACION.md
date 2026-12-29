@@ -157,7 +157,7 @@ compatibles de la estética municipal (sin Plus Jakarta Sans ni marca CIMBA).
 - Rol `portal_buses` en la base `turismo` (`deploy/sql/turismo-rol-portal.sql`) y mejora
   `deploy/sql/turismo-mejoras.sql`.
 - Permiso del usuario `portalturismo` sobre `/srv/turismo/compartido/archivos`.
-- DNS/certificado de `turismo.smt.gob.ar`; nginx de `busturistico.smt.gob.ar` con
+- DNS/certificado de `cultura.smt.gob.ar`; nginx de `busturistico.smt.gob.ar` con
   `deploy/nginx-busturistico-redireccion.conf`; `client_max_body_size 20M` en el portal.
 - Cron de limpieza de books al puerto 3007.
 - `AGENDA_DATABASE_URL` (solo lectura) para importar lo editado en el panel de la Agenda.

@@ -56,6 +56,7 @@ export function icsDeEvento(e: {
       }
       return [
         "BEGIN:VEVENT",
+        // Identificador fijo, no una dirección: si cambia, los calendarios ya suscriptos duplican los eventos.
         `UID:${e.slug}-${o.inicio.replace(/[-:T]/g, "")}@turismo.smt.gob.ar`,
         `DTSTAMP:${sello}`, dtstart, dtend,
         `SUMMARY:${escaparIcs(e.titulo)}`,

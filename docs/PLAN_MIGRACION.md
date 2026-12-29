@@ -94,7 +94,7 @@ Previo (sin impacto):
 Corte (ventana corta, idealmente fuera del horario de reservas):
 1. `pm2 stop <sitio-del-bus>` (solo el sitio Next del bus, ver `pm2 ls`; **el bot sigue andando**).
 2. Desplegar el portal con el módulo de buses activo.
-3. nginx de `busturistico.smt.gob.ar` → `return 308 https://turismo.smt.gob.ar$uri_mapeada` con la tabla
+3. nginx de `busturistico.smt.gob.ar` → `return 308 https://cultura.smt.gob.ar$uri_mapeada` con la tabla
    de redirecciones (ARQUITECTURA §3). Mantener la ruta de la API vieja `/api/tourist-bus/*` también
    redirigida (307 para POST) durante 30 días.
 4. Crontab de limpieza de books → apuntar al puerto del portal (3007).

@@ -8,6 +8,7 @@ Sigue la guía «Migrar proyectos a la VPS» de la Dirección de Innovación. Da
 | Usuario y carpeta | `portalturismo`, `/srv/portalturismo/` (`versiones/`, `compartido/`, `registros/`, `actual`) |
 | Puerto | 3007 (solo en 127.0.0.1; entra todo por nginx) |
 | Base | `portalturismo` en el PostgreSQL local |
+| Dominio | `cultura.smt.gob.ar` |
 | Dominio provisorio | `portalturismo.195-35-42-168.sslip.io` |
 
 Sin Supabase el portal corre en **modo propio** (`lib/entorno.ts`):
@@ -26,7 +27,7 @@ DATABASE_URL="postgresql://portalturismo:LA_CLAVE@127.0.0.1:5432/portalturismo"
 DIRECT_URL="postgresql://portalturismo:LA_CLAVE@127.0.0.1:5432/portalturismo"
 SESION_SECRETO="…"            # openssl rand -base64 48, generado en el servidor
 CARPETA_SUBIDAS="/srv/portalturismo/compartido/subidas"
-SITIO_URL="https://portalturismo.195-35-42-168.sslip.io"
+SITIO_URL="https://cultura.smt.gob.ar"
 ```
 
 Sin `NEXT_PUBLIC_SUPABASE_URL`: eso es lo que pone al portal en modo propio.
@@ -88,7 +89,7 @@ ARCHIVOS_DIR="/srv/turismo/compartido/archivos"
 ARCHIVOS_SECRETO="…"     # el mismo valor que AUTH_SECRET del sitio del bus
 CRON_SECRET="…"
 SMTP_HOST=… SMTP_PORT=… SMTP_USER=… SMTP_PASS=… SMTP_FROM=…
-SITIO_URL="https://turismo.smt.gob.ar"
+SITIO_URL="https://cultura.smt.gob.ar"
 ```
 
 ### Una sola vez, antes del primer despliegue del portal unificado
