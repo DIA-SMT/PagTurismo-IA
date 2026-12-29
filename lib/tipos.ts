@@ -262,4 +262,8 @@ export type ItemCatalogo = {
   gratis: boolean;
   borrador: boolean;
   fueraDeLaCiudad: boolean;
+  /** Otros nombres con los que se busca la ficha («Museos», «Centros culturales»). No se muestran. */
+  claves?: string[];
+  /** Museo municipal o centro cultural de la Municipalidad: va primero al buscar su clave. */
+  municipal?: boolean;
 };

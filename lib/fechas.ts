@@ -134,6 +134,16 @@ export function ocurrenciasVigentes(eventos: Pick<Evento, "slug" | "ocurrencias"
   return lista.sort((a, b) => aInstante(a.inicio) - aInstante(b.inicio));
 }
 
+/**
+ * El evento ya pasó: tuvo fechas y terminaron todas. Las celebraciones que se repiten cada año y los
+ * que todavía no tienen fecha cargada no cuentan como terminados.
+ */
+export function eventoTerminado(e: Pick<Evento, "ocurrencias" | "recurrente">, ahora: number): boolean {
+  if (e.recurrente) return false;
+  const fechas = e.ocurrencias.filter((o) => esFechaValida(o.inicio));
+  return fechas.length > 0 && fechas.every((o) => finDeOcurrencia(o) < ahora);
+}
+
 /** Las que se pueden destacar: confirmadas o reprogramadas, nunca canceladas. */
 export function destacables(lista: OcurrenciaDeEvento[]): OcurrenciaDeEvento[] {
   return lista.filter((o) => o.estado === "confirmado" || o.estado === "reprogramado");

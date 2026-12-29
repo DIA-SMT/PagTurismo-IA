@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
-  aInstante, dentroDeVentana, destacables, diaLocal, fechaAnual, filtrarPorCuando, finDeOcurrencia,
+  aInstante, dentroDeVentana, destacables, diaLocal, eventoTerminado, fechaAnual, filtrarPorCuando, finDeOcurrencia,
   formatearOcurrencia, mesCorto, nombreMes, ocurrenciasVigentes, partesDeFecha, rangoFinDeSemana,
 } from "../lib/fechas.ts";
 
@@ -140,5 +140,24 @@ describe("formato igual en el servidor y en el navegador", () => {
       const t = formatearOcurrencia({ inicio: "2026-11-25T21:00", fin: "2026-11-25T23:00" }, idioma);
       assert.doesNotMatch(t, /[   ]/, idioma);
     }
+  });
+});
+
+describe("eventos terminados (no aparecen en el buscador)", () => {
+  const ahora = aInstante("2026-12-29T12:00");
+  const fecha = (inicio: string, fin?: string) => ({ inicio, fin, estado: "confirmado" as const });
+
+  it("terminó cuando pasaron todas sus fechas", () => {
+    assert.equal(eventoTerminado({ ocurrencias: [fecha("2026-11-01T20:00"), fecha("2026-12-20T20:00")] }, ahora), true);
+    assert.equal(eventoTerminado({ ocurrencias: [fecha("2026-11-01T20:00"), fecha("2027-03-12T21:00")] }, ahora), false);
+  });
+
+  it("sigue vigente si está en curso", () => {
+    assert.equal(eventoTerminado({ ocurrencias: [fecha("2026-12-01T10:00", "2027-01-31T20:00")] }, ahora), false);
+  });
+
+  it("los anuales y los que no tienen fecha se siguen encontrando", () => {
+    assert.equal(eventoTerminado({ ocurrencias: [] }, ahora), false);
+    assert.equal(eventoTerminado({ ocurrencias: [fecha("2026-07-09T09:00")], recurrente: { mes: 7, dia: 9 } }, ahora), false);
   });
 });
