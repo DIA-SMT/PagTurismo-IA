@@ -129,7 +129,7 @@ Los tres proyectos corren en la **misma VPS municipal** (195.35.42.168, Ubuntu 2
 
 | Proceso | Puerto | Carpeta | Dominio |
 |---|---|---|---|
-| Portal de turismo (PagTurismo) | 3007 | `/srv/portalturismo` | `portalturismo.195-35-42-168.sslip.io` (provisorio), `turismo.smt.gob.ar` (destino) |
+| Portal de turismo (PagTurismo) | 3007 | `/srv/portalturismo` | `portalturismo.195-35-42-168.sslip.io` (provisorio), `cultura.smt.gob.ar` (destino) |
 | Sitio Bus Turístico (BotTurismo) | 3004 | `/srv/turismo` | `busturistico.smt.gob.ar` |
 | Bot Migue Turismo (Express) | 3000 | `/srv/turismo` | `srv1915283.hstgr.cloud/turismo/` |
 | Bot Telegram | — | `/srv/turismo` | — |

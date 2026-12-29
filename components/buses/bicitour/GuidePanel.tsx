@@ -323,7 +323,7 @@ export function GuidePanel({ sessionId }: { sessionId: number }) {
           ) : null}
           <div style={{ fontSize: '2rem', fontWeight: 800, letterSpacing: 8 }}>{session.code}</div>
           <p className="td-muted" style={{ fontSize: 13 }}>
-            {typeof window !== "undefined" ? window.location.host : "turismo.smt.gob.ar"}/bicitour/{session.code}
+            {typeof window !== "undefined" ? window.location.host : "cultura.smt.gob.ar"}/bicitour/{session.code}
           </p>
           <div className="badge" style={{ background: 'rgba(16,185,129,0.15)', color: 'var(--c-exito)', fontSize: 14 }}>
             👥 {state.participants.length} inscriptos · {state.connectedCount} conectados

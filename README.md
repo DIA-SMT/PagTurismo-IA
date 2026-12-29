@@ -188,7 +188,7 @@ En una compilación de producción (`npm run build`) el chat aparece solo y habl
 `https://migue.smt.gob.ar`: no hace falta configurar nada en el servidor. Para apuntarlo a otro
 backend, o apagarlo, está `NEXT_PUBLIC_MIGUE_URL` (se lee al compilar). En desarrollo no aparece
 salvo que se defina esa variable. Del lado de Migue (`WEB_CHAT_ALLOWED_ORIGINS` y la dirección de donde lee el contenido, en su propio
-`.env`) tiene que figurar el dominio del portal: `turismo.smt.gob.ar` y, mientras se use, el provisorio
+`.env`) tiene que figurar el dominio del portal: `cultura.smt.gob.ar` y, mientras se use, el provisorio
 `portalturismo.195-35-42-168.sslip.io`. Si no, el chat no conecta.
 
 | Archivo | Contenido |
