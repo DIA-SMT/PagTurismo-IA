@@ -113,7 +113,7 @@ anterior. Como ambos usan la misma base y la misma función de reserva, no hay d
 ## 6. Migue
 
 1. El portal publica en `/api/migue/contenido` la agenda, los espacios y el bus. Sin cambios en el backend.
-2. En el `.env` del backend de Migue, sumar el dominio del portal a `WEB_CHAT_ALLOWED_ORIGINS` si el chat
+2. En el `.env` del backend de Migue, sumar el dominio del portal a `CHAT_ALLOWED_ORIGINS` si el chat
    web del bus se sigue usando (el widget del portal usa `migue.smt.gob.ar`, que ya lo permite).
 3. Opcional, en el repo del bot: reemplazar el `curl` a la agenda externa por `GET /api/migue/contenido`
    del portal. No es requisito del corte.

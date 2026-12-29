@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { aParametros, filtrarCatalogo, hayFiltros, leerFiltros, normalizar } from "../lib/buscar.ts";
+import { aParametros, filtrarCatalogo, hayFiltros, leerFiltros, normalizar, raiz } from "../lib/buscar.ts";
 import type { ItemCatalogo } from "../lib/tipos.ts";
 
 const item = (p: Partial<ItemCatalogo> & Pick<ItemCatalogo, "entidad" | "slug" | "titulo">): ItemCatalogo => ({
@@ -47,6 +47,41 @@ describe("búsqueda", () => {
   it("busca también por el nombre del tema", () => {
     const r = filtrarCatalogo(items, leerFiltros(params("q=parques y aire")), { parques: "Parques y aire libre" });
     assert.deepEqual(r.map((i) => i.slug), ["museo-escultorico"]);
+  });
+});
+
+describe("plurales, museos y centros culturales", () => {
+  const municipal = (slug: string, titulo: string, ...claves: string[]) => item({ entidad: "lugar", slug, titulo, claves, municipal: true });
+  const espacios = [
+    ...items,
+    item({ entidad: "lugar", slug: "museo-iramain", titulo: "Museo Iramain", claves: ["Museos"] }),
+    item({ entidad: "lugar", slug: "rouges", titulo: "Centro Cultural Rougés", meta: "Espacio cultural" }),
+    municipal("casa-belgraniana", "Casa Belgraniana", "Museos", "Museos municipales"),
+    municipal("casa-museo", "Casa Museo de la Ciudad", "Museos", "Museos municipales"),
+    municipal("casa-de-la-cultura", "Casa de la Cultura", "Centros culturales"),
+    municipal("don-bosco", "Centro Cultural Don Bosco", "Centros culturales"),
+  ];
+  const buscar = (q: string) => filtrarCatalogo(espacios, { q, categoria: "", tipo: "", gratis: false }).map((i) => i.slug);
+
+  it("quita el plural en español, inglés y portugués", () => {
+    assert.deepEqual(["museos", "culturales", "municipales", "parques", "museums", "museus", "buses", "bus", "mes"].map(raiz),
+      ["museo", "cultural", "municipal", "parque", "museum", "museu", "bus", "bus", "mes"]);
+    assert.ok("centro cultural".includes(raiz("culturais")));
+  });
+
+  it("«museos» encuentra lo mismo que «museo», con los municipales primero", () => {
+    assert.deepEqual(buscar("museos"), buscar("museo"));
+    assert.deepEqual(buscar("Museos").slice(0, 2).sort(), ["casa-belgraniana", "casa-museo"]);
+    assert.ok(buscar("museos").includes("museo-iramain") && buscar("museos").includes("casa-historica"));
+  });
+
+  it("«museos municipales» trae solo los municipales", () => {
+    assert.deepEqual(buscar("museos municipales").sort(), ["casa-belgraniana", "casa-museo"]);
+  });
+
+  it("«centros culturales» pone primero los de la Municipalidad", () => {
+    assert.deepEqual(buscar("centros culturales").slice(0, 2).sort(), ["casa-de-la-cultura", "don-bosco"]);
+    assert.equal(buscar("centros culturales").at(-1), "rouges");
   });
 });
 

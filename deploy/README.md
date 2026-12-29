@@ -9,7 +9,7 @@ Sigue la guía «Migrar proyectos a la VPS» de la Dirección de Innovación. Da
 | Puerto | 3007 (solo en 127.0.0.1; entra todo por nginx) |
 | Base | `portalturismo` en el PostgreSQL local |
 | Dominio | `cultura.smt.gob.ar` |
-| Dominio provisorio | `portalturismo.195-35-42-168.sslip.io` |
+| Dirección provisoria | `portalturismo.195-35-42-168.sslip.io` (redirige al dominio) |
 
 Sin Supabase el portal corre en **modo propio** (`lib/entorno.ts`):
 

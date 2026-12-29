@@ -8,7 +8,7 @@
  * Sin dependencias: lo usan el servidor, el navegador y las pruebas.
  */
 
-import { normalizar } from "../buscar.ts";
+import { normalizar, raiz } from "../buscar.ts";
 import {
   aInstante, diaLocal, filtrarPorCuando, finDeOcurrencia, rangoDelDia, rangoFinDeSemana, rangoHoy, seSuperpone, soloDia,
   type Cuando, type OcurrenciaDeEvento,
@@ -80,7 +80,7 @@ export function filtrosAUrl(f: FiltrosAgenda, extra: Record<string, string> = {}
 
 export const hayFiltrosDeContenido = (f: FiltrosAgenda) => !!(f.q.trim() || f.rubro || f.lugar || f.area || f.gratis);
 
-/** Búsqueda sin tildes ni mayúsculas sobre título, resumen y lugar; categoría, lugar, dirección y gratuidad. */
+/** Búsqueda sin tildes, mayúsculas ni plurales sobre título, resumen y lugar; categoría, lugar, dirección y gratuidad. */
 export function coincide(o: OcurrenciaAgenda, f: Pick<FiltrosAgenda, "q" | "rubro" | "lugar" | "gratis"> & { area?: string }): boolean {
   if (f.rubro && !o.rubros.includes(f.rubro)) return false;
   if (f.lugar && o.lugarSlug !== f.lugar) return false;
@@ -89,7 +89,7 @@ export function coincide(o: OcurrenciaAgenda, f: Pick<FiltrosAgenda, "q" | "rubr
   const q = normalizar(f.q);
   if (q) {
     const texto = normalizar(`${o.titulo} ${o.resumen ?? ""} ${o.lugar ?? ""}`);
-    if (!q.split(/\s+/).every((palabra) => texto.includes(palabra))) return false;
+    if (!q.split(/\s+/).every((palabra) => texto.includes(raiz(palabra)))) return false;
   }
   return true;
 }

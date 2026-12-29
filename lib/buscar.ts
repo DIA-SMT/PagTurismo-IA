@@ -24,6 +24,18 @@ export function normalizar(texto: string): string {
   return texto.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 }
 
+/**
+ * La palabra sin el plural, para que «museos» encuentre «Museo…» y «culturales», «Cultural». Recibe texto ya
+ * normalizado. Alcanza con el comienzo de la palabra porque después se busca como parte del texto.
+ */
+export function raiz(palabra: string): string {
+  if (palabra.length < 4 || !palabra.endsWith("s")) return palabra;
+  if (palabra.length > 5 && palabra.endsWith("ais")) return palabra.slice(0, -2); // portugués: culturais → cultura(l)
+  return /[bcdfghjklmnpqrstvwxyz]es$/.test(palabra) ? palabra.slice(0, -2) : palabra.slice(0, -1);
+}
+
+const raices = (texto: string) => normalizar(texto).split(/\s+/).map(raiz).join(" ");
+
 type Parametros = { get(nombre: string): string | null };
 
 export function leerFiltros(params: Parametros): Filtros {
@@ -53,27 +65,33 @@ export function hayFiltros(f: Filtros): boolean {
 /**
  * Puntaje de pertinencia: el título pesa más que el resumen, y que el título
  * empiece con lo buscado pesa más todavía. Así "casa historica" pone primero
- * la ficha del museo y después los recorridos que la mencionan.
+ * la ficha del museo y después los recorridos que la mencionan. Al buscar
+ * «museos» o «centros culturales» van primero los de la Municipalidad.
  */
 function puntaje(item: ItemCatalogo, palabras: string[], nombresCategoria: Record<string, string>): number {
   if (!palabras.length) return 1;
   const titulo = normalizar(item.titulo);
+  const tituloEnSingular = raices(item.titulo);
+  const claves = (item.claves ?? []).map(raices);
+  const frase = palabras.join(" ");
   const resto = normalizar([item.resumen, item.meta, ...item.categorias.map((c) => nombresCategoria[c] ?? c)].join(" "));
   let total = 0;
   for (const p of palabras) {
     if (titulo.includes(p)) total += 3;
+    else if (claves.some((c) => c.includes(p))) total += 2;
     else if (resto.includes(p)) total += 1;
     else return 0; // todas las palabras tienen que aparecer
   }
-  if (titulo.startsWith(palabras.join(" "))) total += 5;
-  else if (titulo.includes(palabras.join(" "))) total += 2;
+  if (tituloEnSingular.startsWith(frase)) total += 5;
+  else if (tituloEnSingular.includes(frase)) total += 2;
+  if (item.municipal && claves.includes(frase)) total += 20;
   return total;
 }
 
 const ORDEN_ENTIDAD: Record<ItemCatalogo["entidad"], number> = { lugar: 0, experiencia: 1, recorrido: 2, evento: 3 };
 
 export function filtrarCatalogo(items: ItemCatalogo[], f: Filtros, nombresCategoria: Record<string, string> = {}): ItemCatalogo[] {
-  const palabras = normalizar(f.q).split(/\s+/).filter((p) => p.length > 1);
+  const palabras = normalizar(f.q).split(/\s+/).filter((p) => p.length > 1).map(raiz);
   return items
     .filter((i) => (!f.categoria || i.categorias.includes(f.categoria))
       && (!f.tipo || i.entidad === f.tipo)

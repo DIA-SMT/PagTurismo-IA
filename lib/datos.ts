@@ -17,7 +17,7 @@ import { cache } from "react";
 
 import { adminActual } from "./admin/sesion";
 import { consultar } from "./db";
-import { destacables, dentroDeVentana, ocurrenciasVigentes } from "./fechas";
+import { destacables, dentroDeVentana, eventoTerminado, ocurrenciasVigentes } from "./fechas";
 import type { Idioma } from "./i18n/config";
 import { localizarDatos, tieneTraduccion } from "./i18n/contenido";
 import { idiomaActual } from "./i18n/servidor";
@@ -28,6 +28,7 @@ import {
 } from "./normalizar";
 import type { OcurrenciaAgenda } from "./cultura/agenda";
 import { areaDe } from "./cultura/areas";
+import { esCentroCultural, esMuseo, esMuseoMunicipal } from "./cultura/espacios";
 import { buscadorDeSedes, vincularSedes } from "./cultura/sedes";
 import { esTallerAnual } from "./cultura/talleres";
 import { rutas } from "./rutas";
@@ -214,8 +215,9 @@ export function etiquetaModalidad(e: Experiencia, idioma: Idioma) {
   return `${t.modalidadExperiencia[e.modalidad]}${e.guiada ? ` · ${t.guiada}` : ""}`;
 }
 
-export function catalogo(c: Contenido): ItemCatalogo[] {
-  const t = textos(c.idioma).comun;
+/** Todo lo que se puede buscar. Los eventos que ya pasaron no van: su ficha sigue existiendo, con su dirección. */
+export function catalogo(c: Contenido, ahora = Date.now()): ItemCatalogo[] {
+  const { comun: t, espacios } = textos(c.idioma);
   const capitalizar = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
   return [
     ...c.lugares.map((l): ItemCatalogo => ({
@@ -223,6 +225,13 @@ export function catalogo(c: Contenido): ItemCatalogo[] {
       meta: [capitalizar(l.clase), l.zona].filter(Boolean).join(" · "),
       imagen: l.imagen, categorias: l.categorias, etiquetas: l.etiquetas,
       gratis: l.costo.modalidad === "gratis", borrador: l.estado === "borrador", fueraDeLaCiudad: false,
+      // «Casa Belgraniana» o «Casa de la Cultura» no dicen en el nombre lo que son.
+      claves: [
+        ...(esMuseo(l) ? [espacios.museos.titulo] : []),
+        ...(esMuseoMunicipal(l) ? [espacios.museos.municipales] : []),
+        ...(esCentroCultural(l) ? [espacios.centros.titulo] : []),
+      ],
+      municipal: esMuseoMunicipal(l) || esCentroCultural(l),
     })),
     ...c.experiencias.map((e): ItemCatalogo => ({
       entidad: "experiencia", slug: e.slug, url: rutas.experiencia(e.slug), titulo: e.titulo, resumen: e.resumen,
@@ -236,7 +245,7 @@ export function catalogo(c: Contenido): ItemCatalogo[] {
       imagen: r.imagen, categorias: r.categorias, etiquetas: r.etiquetas,
       gratis: r.etiquetas.includes("gratis"), borrador: r.estado === "borrador", fueraDeLaCiudad: false,
     })),
-    ...c.eventos.map((e): ItemCatalogo => ({
+    ...c.eventos.filter((e) => !eventoTerminado(e, ahora)).map((e): ItemCatalogo => ({
       entidad: "evento", slug: e.slug, url: rutas.evento(e.slug), titulo: e.titulo, resumen: e.resumen,
       meta: [claseEvento(e.clase, c.idioma), e.fueraDeLaCiudad ? e.localidad || t.ui.fueraDeLaCiudad : e.sede].filter(Boolean).join(" · "),
       imagen: e.imagen, categorias: e.categorias, etiquetas: e.etiquetas,
