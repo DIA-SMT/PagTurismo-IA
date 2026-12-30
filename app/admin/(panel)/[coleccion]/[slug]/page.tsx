@@ -48,7 +48,7 @@ export default async function EditarFicha({ params, searchParams }: PageProps<"/
         inicial={ficha.datos}
         estado={ficha.estado}
         slugOriginal={ficha.slug}
-        opciones={opcionesDeFormulario(filas)}
+        opciones={opcionesDeFormulario(filas, admin)}
         rutaPublica={esquema.rutaPublica?.(ficha.slug)}
         ultimoCambio={`Último cambio: ${fechaCorta(ficha.actualizado_at)}, por ${ficha.actualizado_por_nombre ?? "la carga inicial"}.`}
         lateralExtra={

@@ -47,7 +47,7 @@ Si una ficha deja de estar vigente, conviene despublicarla en vez de borrarla. T
     titulo: "Agenda cultural",
     ruta: "/admin/eventos",
     texto: `Cada evento tiene una o varias fechas (hora de Tucumán). Si una fecha se cancela o se suspende, se cambia su estado; no se borra, así el sitio lo muestra tachado y avisa. Un evento con varias fechas aparece en la agenda una vez por fecha.
-Las categorías de la agenda (Música, Danza, Ferias…) se administran en «Categorías de la agenda» (/admin/categorias-agenda): nombre y color de cada una.
+Los tipos de evento (Feria, Taller, Espectáculo…) y las categorías de la agenda (Música, Danza…) se administran en «Tipos y categorías» (/admin/categorias-agenda). El tipo se lee arriba del título en la página del evento; la gente filtra la agenda por categoría. Un administrador también puede sumar un tipo, una categoría o un tema sin salir del evento, con el botón «Agregar» al lado de cada lista.
 La descripción se escribe como texto común: si incluye «Duración: …», «Punto de encuentro: …», «Presentarse 10 minutos antes», «Se suspende por lluvia» o un «Itinerario:» con viñetas, la ficha pública lo muestra solo como tarjetas y paradas numeradas. Un enlace de inscripción en el texto aparece como botón.
 Los talleres anuales de los centros culturales (clases semanales) no se cargan como eventos: tienen su propia sección pública, /talleres.`,
   },
@@ -93,7 +93,7 @@ Los circuitos (nombre, modalidad, cupo por defecto, horarios) se editan en el pa
   },
   {
     titulo: "Destacados, temas y configuración",
-    texto: `Destacados: las tarjetas grandes de la portada; si la ficha de destino no existe o está en borrador, el destacado no se muestra. Temas y etiquetas (/admin/temas): agrupan las fichas en «Qué hacer». Configuración del sitio (/admin/configuracion): datos de contacto de la oficina de turismo, redes y textos generales. Las dos son de administradores de Turismo.`,
+    texto: `Destacados: las tarjetas grandes de la portada; si la ficha de destino no existe o está en borrador, el destacado no se muestra. Temas y etiquetas (/admin/temas): agrupan las fichas en «Qué hacer»; un tema agregado desde una ficha arranca con una foto genérica, que se cambia ahí. Configuración del sitio (/admin/configuracion): datos de contacto de la oficina de turismo, redes y textos generales. Las dos son de administradores de Turismo.`,
   },
   {
     titulo: "Auditoría",

@@ -1,8 +1,11 @@
 import "server-only";
 
+import { TIPO_OTRO, tiposDeEvento } from "@/lib/cultura/tipos-evento";
 import { conBase, consultar } from "@/lib/db";
+import { puede } from "@/lib/permisos";
 import { ESQUEMAS } from "./esquemas";
 import type { Contexto as ContextoLimpieza } from "./limpiar";
+import { LISTAS_AMPLIABLES, type ListaAmpliable } from "./opciones";
 import { comoAdmin, type Admin } from "./sesion";
 
 export type FilaPanel = {
@@ -41,6 +44,12 @@ export function categoriasAgenda(filas: FilaPanel[]): { id: string; titulo: stri
   return (datos.categorias ?? []).filter((c) => c?.id).map((c) => ({ id: c.id, titulo: c.titulo }));
 }
 
+/** Tipos de evento para elegir en una ficha: los que administra el equipo y «Otro». */
+export function tiposParaElegir(filas: FilaPanel[]): { id: string; titulo: string }[] {
+  const datos = filas.find((f) => f.coleccion === "configuracion" && f.slug === "categorias-agenda")?.datos;
+  return [...tiposDeEvento(datos), TIPO_OTRO].map((t) => ({ id: t.id, titulo: t.titulo }));
+}
+
 /** Lo que el formulario necesita para revisar temas, etiquetas y relaciones. */
 export function contextoDeLimpieza(filas: FilaPanel[]): ContextoLimpieza {
   const taxonomia = (filas.find((f) => f.coleccion === "configuracion" && f.slug === "categorias")?.datos ?? {}) as {
@@ -53,12 +62,16 @@ export function contextoDeLimpieza(filas: FilaPanel[]): ContextoLimpieza {
     temas: new Set((taxonomia.categorias ?? []).map((c) => c.id)),
     etiquetas: new Set((taxonomia.etiquetas ?? []).map((e) => e.id)),
     rubros: new Set(categoriasAgenda(filas).map((c) => c.id)),
+    tiposEvento: new Set(tiposParaElegir(filas).map((t) => t.id)),
     fichas,
   };
 }
 
-/** Opciones para los selectores del formulario: fichas por colección y la taxonomía. */
-export function opcionesDeFormulario(filas: FilaPanel[]) {
+/**
+ * Opciones para los selectores del formulario: fichas por colección y la taxonomía. Con `admin`, además, qué
+ * listas puede ampliar esa cuenta desde la ficha.
+ */
+export function opcionesDeFormulario(filas: FilaPanel[], admin?: Admin) {
   const taxonomia = (filas.find((f) => f.coleccion === "configuracion" && f.slug === "categorias")?.datos ?? {}) as {
     categorias?: { id: string; titulo: string }[];
     etiquetas?: { id: string; titulo: string }[];
@@ -74,6 +87,8 @@ export function opcionesDeFormulario(filas: FilaPanel[]) {
     temas: (taxonomia.categorias ?? []).map((c) => ({ id: c.id, titulo: c.titulo })),
     etiquetas: (taxonomia.etiquetas ?? []).map((e) => ({ id: e.id, titulo: e.titulo })),
     rubros: categoriasAgenda(filas).sort((a, b) => a.titulo.localeCompare(b.titulo, "es")),
+    tiposEvento: tiposParaElegir(filas),
+    ampliables: (Object.keys(LISTAS_AMPLIABLES) as ListaAmpliable[]).filter((l) => !!admin && puede(admin, LISTAS_AMPLIABLES[l].modulo, "configurar")),
   };
 }
 export type OpcionesFormulario = ReturnType<typeof opcionesDeFormulario>;
@@ -159,7 +174,7 @@ export function describirCambio(c: Cambio): { titulo: string; seccion: string; h
   const [coleccion, slug] = (c.registro_id ?? "").split("/");
   const titulo = String(c.despues?.datos?.titulo ?? c.antes?.datos?.titulo ?? slug ?? "");
   if (coleccion === "configuracion") {
-    if (slug === "categorias-agenda") return { titulo: "Categorías de la agenda", seccion: "Cultura", href: "/admin/categorias-agenda" };
+    if (slug === "categorias-agenda") return { titulo: "Tipos y categorías de la agenda", seccion: "Cultura", href: "/admin/categorias-agenda" };
     return slug === "categorias"
       ? { titulo: "Temas y etiquetas", seccion: "Configuración", href: "/admin/temas" }
       : { titulo: "Datos del sitio", seccion: "Configuración", href: "/admin/configuracion" };

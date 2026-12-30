@@ -6,10 +6,11 @@ import { useActionState, useEffect, useId, useRef, useState, useTransition, type
 import { Icono } from "@/components/Iconos";
 import { Aviso, MensajeAccion } from "@/components/admin/Piezas";
 import { MENSAJE_SIN_CONEXION, achicarFoto, borrarPendiente, conRespaldo, guardarPendiente, leerPendiente } from "@/components/admin/proteccion";
-import { guardarConfiguracion, guardarFicha, subirFoto } from "@/app/admin/acciones";
+import { agregarOpcion, guardarConfiguracion, guardarFicha, subirFoto } from "@/app/admin/acciones";
 import { estadoInicial, type EstadoAccion } from "@/lib/admin/acciones";
 import { ESQUEMAS, ESQUEMA_CATEGORIAS_AGENDA, ESQUEMA_SITIO, ESQUEMA_TEMAS, type Campo } from "@/lib/admin/esquemas";
 import { IDIOMAS_TRADUCCION, slugDe } from "@/lib/admin/limpiar";
+import type { ListaAmpliable } from "@/lib/admin/opciones";
 import { ponerTraduccion, textosTraducibles, traduccionDe, type TextoTraducible } from "@/lib/admin/traducibles";
 import { LOCALE, localizarRuta } from "@/lib/i18n/config";
 
@@ -20,6 +21,9 @@ export type Opciones = {
   temas: { id: string; titulo: string }[];
   etiquetas: { id: string; titulo: string }[];
   rubros: { id: string; titulo: string }[];
+  tiposEvento: { id: string; titulo: string }[];
+  /** Listas a las que esta cuenta puede sumar opciones desde la ficha. */
+  ampliables: ListaAmpliable[];
 };
 
 const esquemaPorId = (id: string) =>
@@ -87,6 +91,13 @@ export function FormularioFicha({ esquemaId, modo, inicial, estado: estadoGuarda
     setDatos((d) => escribirRuta(d, ruta, valor) as Json);
     setSucio(true);
   };
+  const sumar = (ruta: Ruta, id: string) => {
+    setDatos((d) => {
+      const elegidos = leerRuta(d, ruta);
+      return escribirRuta(d, ruta, [...new Set([...(Array.isArray(elegidos) ? elegidos : []), id])]) as Json;
+    });
+    setSucio(true);
+  };
 
   // La dirección de una ficha nueva sigue al título hasta que alguien la edite.
   useEffect(() => {
@@ -141,7 +152,7 @@ export function FormularioFicha({ esquemaId, modo, inicial, estado: estadoGuarda
     raiz.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
   }, [resultado]);
 
-  const contexto: Contexto = { datos, cambiar, errores, opciones, coleccion: esquema.id };
+  const contexto: Contexto = { datos, cambiar, sumar, errores, opciones, coleccion: esquema.id };
 
   return (
     <div className="adm-grilla adm-grilla--ficha" ref={raiz}>
@@ -242,6 +253,8 @@ export function FormularioFicha({ esquemaId, modo, inicial, estado: estadoGuarda
 type Contexto = {
   datos: Json;
   cambiar: (ruta: Ruta, valor: unknown) => void;
+  /** Suma un elemento a una selección múltiple, sobre lo que haya elegido en ese momento. */
+  sumar: (ruta: Ruta, id: string) => void;
   errores: Record<string, string>;
   opciones: Opciones;
   coleccion: string;
@@ -326,6 +339,22 @@ function CampoFormulario({ campo, ruta, ctx }: { campo: Campo; ruta: Ruta; ctx: 
           <Pie campo={campo} error={error} id={id} />
         </div>
       );
+    case "tipoEvento": {
+      const elegido = ctx.opciones.tiposEvento.some((o) => o.id === texto) ? texto : "";
+      return (
+        <div className={clase}>
+          <Etiqueta campo={campo} htmlFor={id} />
+          <select {...comunes} value={elegido} onChange={(e) => ctx.cambiar(ruta, e.target.value || undefined)}>
+            {!elegido && <option value="">—</option>}
+            {ctx.opciones.tiposEvento.map((o) => <option key={o.id} value={o.id}>{o.titulo}</option>)}
+          </select>
+          {ctx.opciones.ampliables.includes("tipos") && (
+            <AgregarOpcion lista="tipos" texto="Agregar tipo" alAgregar={(nuevo) => ctx.cambiar(ruta, nuevo)} />
+          )}
+          <Pie campo={campo} error={error} id={id} />
+        </div>
+      );
+    }
     case "temas":
     case "etiquetas":
     case "rubros": {
@@ -343,6 +372,11 @@ function CampoFormulario({ campo, ruta, ctx }: { campo: Campo; ruta: Ruta; ctx: 
               </label>
             ))}
           </div>
+          {campo.tipo !== "etiquetas" && ctx.opciones.ampliables.includes(campo.tipo) && (
+            <AgregarOpcion lista={campo.tipo} texto={campo.tipo === "temas" ? "Agregar tema" : "Agregar categoría"}
+              ayuda={campo.tipo === "temas" ? "También aparece como tarjeta en la portada, con una foto genérica hasta que la cambies en «Temas y etiquetas»." : undefined}
+              alAgregar={(nuevo) => ctx.sumar(ruta, nuevo)} />
+          )}
           <Pie campo={campo} error={error} id={id} />
         </fieldset>
       );
@@ -420,6 +454,55 @@ function CampoFormulario({ campo, ruta, ctx }: { campo: Campo; ruta: Ruta; ctx: 
   }
 }
 
+/**
+ * Botón para sumar una opción a una lista sin salir de la ficha. Se guarda en el momento y queda elegida; el
+ * resto de la ficha se sigue guardando con su propio botón.
+ */
+function AgregarOpcion({ lista, texto, ayuda, alAgregar }: { lista: ListaAmpliable; texto: string; ayuda?: string; alAgregar: (id: string) => void }) {
+  const [abierto, setAbierto] = useState(false);
+  const [nombre, setNombre] = useState("");
+  const [problema, setProblema] = useState("");
+  const [guardando, iniciar] = useTransition();
+  const id = useId();
+  const cerrar = () => { setAbierto(false); setNombre(""); setProblema(""); };
+  const agregar = () => iniciar(async () => {
+    try {
+      const r = await agregarOpcion(lista, nombre);
+      if (!r.opcion) { setProblema(r.error ?? "No se pudo agregar. Probá de nuevo."); return; }
+      alAgregar(r.opcion.id);
+      cerrar();
+    } catch {
+      setProblema(MENSAJE_SIN_CONEXION);
+    }
+  });
+
+  if (!abierto) {
+    return (
+      <button type="button" className="adm-boton adm-boton--secundario adm-boton--chico adm-agregar" onClick={() => setAbierto(true)}>
+        <Icono nombre="mas" tamano={16} /> {texto}
+      </button>
+    );
+  }
+  return (
+    <div className="adm-agregar adm-agregar--abierto">
+      <input className="adm-input" aria-label={`${texto}: nombre`} placeholder="Nombre" maxLength={60} autoFocus value={nombre} disabled={guardando}
+        aria-invalid={problema ? true : undefined} aria-describedby={problema ? `${id}-error` : undefined}
+        onChange={(e) => { setNombre(e.target.value); setProblema(""); }}
+        onKeyDown={(e) => {
+          // Enter agrega la opción: no tiene que enviar la ficha entera.
+          if (e.key === "Enter") { e.preventDefault(); if (nombre.trim() && !guardando) agregar(); }
+          if (e.key === "Escape") cerrar();
+        }} />
+      <button type="button" className="adm-boton adm-boton--primario adm-boton--chico" disabled={guardando || !nombre.trim()} onClick={agregar}>
+        {guardando ? "Agregando…" : "Agregar"}
+      </button>
+      <button type="button" className="adm-boton adm-boton--secundario adm-boton--chico" disabled={guardando} onClick={cerrar}>Cancelar</button>
+      {ayuda && <span className="adm-campo__ayuda">{ayuda}</span>}
+      {problema && <span className="adm-campo__error" id={`${id}-error`} role="alert">{problema}</span>}
+    </div>
+  );
+}
+
 function CampoLista({ campo, ruta, ctx }: { campo: Extract<Campo, { tipo: "lista" }>; ruta: Ruta; ctx: Contexto }) {
   const valor = leerRuta(ctx.datos, ruta);
   const filas = Array.isArray(valor) ? (valor as Json[]) : [];
@@ -429,6 +512,14 @@ function CampoLista({ campo, ruta, ctx }: { campo: Extract<Campo, { tipo: "lista
     const [f] = nuevas.splice(desde, 1);
     nuevas.splice(hasta, 0, f);
     ctx.cambiar(ruta, nuevas);
+  };
+  /** Al salir de un campo: los que se arman con otro y siguen vacíos (el identificador, con el nombre). */
+  const completar = (i: number) => {
+    for (const c of campo.campos) {
+      if (c.tipo !== "texto" || !c.completaCon || String(filas[i]?.[c.nombre] ?? "").trim()) continue;
+      const armado = slugDe(String(filas[i]?.[c.completaCon] ?? ""));
+      if (armado) ctx.cambiar([...ruta, i, c.nombre], armado);
+    }
   };
   return (
     <fieldset className="adm-campo adm-grupo" style={{ background: "transparent" }}>
@@ -450,7 +541,7 @@ function CampoLista({ campo, ruta, ctx }: { campo: Extract<Campo, { tipo: "lista
                 <button type="button" className="adm-boton adm-boton--peligro adm-boton--icono"
                   onClick={() => ctx.cambiar(ruta, filas.filter((_, j) => j !== i))} aria-label={`Quitar el elemento ${i + 1}`}><Icono nombre="basura" tamano={16} /></button>
               </div>
-              <div className="adm-lista__cuerpo adm-campos">
+              <div className="adm-lista__cuerpo adm-campos" onBlur={() => completar(i)}>
                 {campo.campos.map((c) => <CampoFormulario key={c.nombre} campo={c} ruta={[...ruta, i, c.nombre]} ctx={ctx} />)}
               </div>
             </div>

@@ -374,6 +374,12 @@ a.adm-dato:hover { border-color: var(--c-azul-300); box-shadow: var(--a-sombra-a
 .adm-chips-seleccion input:checked + span::before { content: "✓"; font-weight: var(--fw-titular); }
 .adm-chips-seleccion input:focus-visible + span { outline: 3px solid var(--foco-exterior); outline-offset: 2px; }
 
+/* Sumar una opción a la lista sin salir de la ficha */
+.adm-agregar { justify-self: start; align-self: flex-start; margin-top: 0.5rem; }
+.adm-agregar--abierto { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; width: 100%; }
+.adm-agregar--abierto .adm-input { flex: 1 1 12rem; width: auto; max-width: 24rem; min-height: 2.5rem; }
+.adm-agregar--abierto .adm-campo__ayuda, .adm-agregar--abierto .adm-campo__error { flex-basis: 100%; }
+
 /* Listas repetibles (paradas, fechas, fuentes) */
 .adm-lista { display: flex; flex-direction: column; gap: 0.75rem; }
 .adm-lista__item { border: 1px solid var(--a-linea); border-radius: var(--r-lg); background: var(--a-tarjeta); }

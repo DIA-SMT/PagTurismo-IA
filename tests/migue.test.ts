@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { tiposDeEvento } from "../lib/cultura/tipos-evento.ts";
 import { leerSemilla } from "../lib/db/semilla.ts";
 import { localizarDatos } from "../lib/i18n/contenido.ts";
 import { paraMigue } from "../lib/migue.ts";
@@ -33,6 +34,7 @@ const contenido = {
   categorias: (config("categorias") as Contenido).categorias ?? [],
   etiquetas: (config("categorias") as Contenido).etiquetas ?? [],
   categoriasAgenda: ((config("categorias-agenda") as { categorias?: Contenido["categoriasAgenda"] }).categorias ?? []).map((k) => ({ ...k, tono: k.tono ?? 0 })),
+  tiposEvento: tiposDeEvento(config("categorias-agenda")),
   sitio: config("sitio") as Contenido["sitio"],
   conBorradores: false,
   idioma: "es",

@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { TIPOS_INICIALES } from "../lib/cultura/tipos-evento.ts";
 import { esquemaDe } from "../lib/admin/esquemas.ts";
 import { limpiarFicha } from "../lib/admin/limpiar.ts";
 import { ponerTraduccion, textosTraducibles, traduccionDe } from "../lib/admin/traducibles.ts";
@@ -67,7 +68,7 @@ describe("traducciones en el panel", () => {
       ...recorrido,
       tipo: "circuito", modalidad: "bus", orden: 1,
       traducciones: { en: { titulo: " Route ", orden: "1", inventado: "x" }, fr: { titulo: "Circuit" }, pt: {} },
-    }, { temas: new Set(), etiquetas: new Set(), rubros: new Set(), fichas: { lugares: new Set(["plaza-belgrano"]) } });
+    }, { temas: new Set(), etiquetas: new Set(), rubros: new Set(), tiposEvento: new Set([...TIPOS_INICIALES.map((t) => t.id), "otro"]), fichas: { lugares: new Set(["plaza-belgrano"]) } });
     assert.deepEqual(datos.traducciones, { en: { titulo: "Route" } });
     assert.deepEqual((datos.paradas as Record<string, unknown>[])[0].traducciones, { en: { nombre: "Downtown streets" } });
   });

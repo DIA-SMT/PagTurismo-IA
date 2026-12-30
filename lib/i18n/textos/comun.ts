@@ -130,10 +130,6 @@ export const comun = definir({
       entidad: { lugar: "Lugar", experiencia: "Experiencia", recorrido: "Recorrido", evento: "Agenda" },
     },
     tipos: {
-      claseEvento: {
-        efemeride: "Fecha del calendario", festividad: "Festividad", espectaculo: "Espectáculo",
-        feria: "Feria", deportivo: "Evento deportivo", otro: "Evento",
-      },
       modalidadExperiencia: { "a-pie": "A pie", bus: "En bus", bicicleta: "En bicicleta", libre: "Paseo libre" },
       guiada: "Guiada",
       itinerario: "Itinerario",
@@ -290,10 +286,6 @@ export const comun = definir({
       entidad: { lugar: "Place", experiencia: "Experience", recorrido: "Tour", evento: "Event" },
     },
     tipos: {
-      claseEvento: {
-        efemeride: "Commemoration", festividad: "Festival", espectaculo: "Show",
-        feria: "Fair", deportivo: "Sports event", otro: "Event",
-      },
       modalidadExperiencia: { "a-pie": "On foot", bus: "By bus", bicicleta: "By bike", libre: "Self-guided" },
       guiada: "Guided",
       itinerario: "Itinerary",
@@ -450,10 +442,6 @@ export const comun = definir({
       entidad: { lugar: "Lugar", experiencia: "Experiência", recorrido: "Roteiro", evento: "Agenda" },
     },
     tipos: {
-      claseEvento: {
-        efemeride: "Data comemorativa", festividad: "Festa", espectaculo: "Espetáculo",
-        feria: "Feira", deportivo: "Evento esportivo", otro: "Evento",
-      },
       modalidadExperiencia: { "a-pie": "A pé", bus: "De ônibus", bicicleta: "De bicicleta", libre: "Passeio livre" },
       guiada: "Guiado",
       itinerario: "Itinerário",
