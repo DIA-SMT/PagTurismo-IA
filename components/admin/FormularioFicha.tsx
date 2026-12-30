@@ -57,7 +57,7 @@ function escribirRuta(obj: unknown, ruta: Ruta, valor: unknown): unknown {
  *  - modo "ficha": colecciones con estado (borrador o publicado) y dirección (slug).
  *  - modo "configuracion": datos del sitio o temas y etiquetas.
  */
-export function FormularioFicha({ esquemaId, modo, inicial, estado: estadoGuardado = "borrador", slugOriginal = "", opciones, rutaPublica, ultimoCambio, lateralExtra, permisos = { editar: true, publicar: true } }: {
+export function FormularioFicha({ esquemaId, modo, inicial, estado: estadoGuardado = "borrador", slugOriginal = "", recienCreada = false, opciones, rutaPublica, ultimoCambio, lateralExtra, permisos = { editar: true, publicar: true } }: {
   esquemaId: string;
   /** Lo que la cuenta puede hacer con esta ficha. Solo cambia lo que se muestra: el servidor y la base lo vuelven a controlar. */
   permisos?: { editar: boolean; publicar: boolean };
@@ -65,6 +65,8 @@ export function FormularioFicha({ esquemaId, modo, inicial, estado: estadoGuarda
   inicial: Json;
   estado?: string;
   slugOriginal?: string;
+  /** Se llega acá justo después de crear la ficha: lo escrito en «nueva» ya está guardado y se olvida. */
+  recienCreada?: boolean;
   opciones: Opciones;
   rutaPublica?: string;
   ultimoCambio?: string;
@@ -111,13 +113,23 @@ export function FormularioFicha({ esquemaId, modo, inicial, estado: estadoGuarda
     if (resultado.ok) { setSucio(false); setRecuperado(false); borrarPendiente(formulario); }
   }, [resultado, formulario]);
 
+  // Al crear una ficha el servidor lleva directo a su página, sin pasar por el efecto de arriba. Si lo escrito no se
+  // olvidara acá, la próxima ficha nueva lo recuperaría entero. Se saca «creada» de la dirección del navegador para
+  // que volver a esta página más tarde no borre otra ficha nueva a medio escribir.
+  useEffect(() => {
+    if (!recienCreada) return;
+    borrarPendiente(`ficha:${esquemaId}:nueva`);
+    window.history.replaceState(null, "", window.location.pathname);
+  }, [recienCreada, esquemaId]);
+
   // Al abrir: si quedó algo sin guardar de esta misma ficha (en las últimas horas), se recupera.
   useEffect(() => {
-    const p = leerPendiente<{ datos: Json; estado: typeof estadoGuardado; slug: string }>(formulario);
+    const p = leerPendiente<{ datos: Json; estado: typeof estadoGuardado; slug: string; slugTocado?: boolean }>(formulario);
     if (!p) return;
     setDatos(p.datos);
     setEstado(p.estado);
-    if (p.slug) { setSlug(p.slug); setSlugTocado(true); }
+    // Solo si la escribió una persona: si no, sigue al título (también al recuperado).
+    if (nueva && p.slug && p.slugTocado) { setSlug(p.slug); setSlugTocado(true); }
     setSucio(true);
     setRecuperado(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -126,15 +138,16 @@ export function FormularioFicha({ esquemaId, modo, inicial, estado: estadoGuarda
   // Mientras haya cambios sin guardar, se copian al navegador (un instante después de cada cambio).
   useEffect(() => {
     if (!sucio) return;
-    const espera = setTimeout(() => guardarPendiente(formulario, { datos, estado, slug }), 400);
+    const espera = setTimeout(() => guardarPendiente(formulario, { datos, estado, slug, slugTocado }), 400);
     return () => clearTimeout(espera);
-  }, [sucio, datos, estado, slug, formulario]);
+  }, [sucio, datos, estado, slug, slugTocado, formulario]);
 
   const descartarRecuperado = () => {
     borrarPendiente(formulario);
     setDatos(inicial);
     setEstado(estadoGuardado);
     setSlug(slugOriginal);
+    setSlugTocado(!!slugOriginal);
     setSucio(false);
     setRecuperado(false);
   };
