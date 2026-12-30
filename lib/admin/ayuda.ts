@@ -46,7 +46,9 @@ Si una ficha deja de estar vigente, conviene despublicarla en vez de borrarla. T
   {
     titulo: "Agenda cultural",
     ruta: "/admin/eventos",
-    texto: `Cada evento tiene una o varias fechas (hora de Tucumán). Si una fecha se cancela o se suspende, se cambia su estado; no se borra, así el sitio lo muestra tachado y avisa. Un evento con varias fechas aparece en la agenda una vez por fecha.
+    texto: `Cada evento tiene una o varias fechas (hora de Tucumán). Si una fecha se cancela o se suspende, se cambia su estado; no se borra, así el sitio lo muestra tachado y avisa. Para una actividad de todas las semanas (un taller de lunes y miércoles en enero, de 9:30 a 11:30) está el botón «Repetir cada semana», en la sección Fechas: se eligen los días, desde y hasta qué día y el horario, y carga todas las fechas juntas. Después se puede cambiar o cancelar cada una por separado (un feriado, por ejemplo).
+Un evento con varias fechas aparece en la agenda una vez por fecha; si se repite cada semana, el listado lo muestra una sola vez, con los días y hasta cuándo sigue.
+Las salidas del Bus Turístico no se cargan como eventos: aparecen solas en la agenda, en la categoría Turismo, cuando se crean en «Salidas y reservas».
 Los tipos de evento (Feria, Taller, Espectáculo…) y las categorías de la agenda (Música, Danza…) se administran en «Tipos y categorías» (/admin/categorias-agenda). El tipo se lee arriba del título en la página del evento; la gente filtra la agenda por categoría. Un administrador también puede sumar un tipo, una categoría o un tema sin salir del evento, con el botón «Agregar» al lado de cada lista.
 La descripción se escribe como texto común: si incluye «Duración: …», «Punto de encuentro: …», «Presentarse 10 minutos antes», «Se suspende por lluvia» o un «Itinerario:» con viñetas, la ficha pública lo muestra solo como tarjetas y paradas numeradas. Un enlace de inscripción en el texto aparece como botón.
 Los talleres anuales de los centros culturales (clases semanales) no se cargan como eventos: tienen su propia sección pública, /talleres.`,
@@ -59,6 +61,7 @@ Los talleres anuales de los centros culturales (clases semanales) no se cargan c
     titulo: "Salidas y reservas del Bus Turístico",
     ruta: "/admin/buses",
     texto: `En «Salidas y reservas» se crean las salidas (circuito, fecha, hora, cupo y punto de encuentro) y se ven sus reservas, la ocupación y los datos de contacto.
+Cada salida activa aparece sola en la agenda pública (/agenda), con los lugares que quedan y el enlace para reservarla. Si se cancela o cambia de fecha, hora o punto de encuentro, la agenda se actualiza sola: no hay que cargarla también como evento.
 El cupo se puede cambiar, pero nunca por debajo de los lugares ya reservados. Una salida con reservas confirmadas no se borra: se cancela. Las reservas no se borran nunca; se cancelan (cambia su estado y se libera el lugar).
 La reserva pública es gratuita y la hace cada persona en /bus-turistico; la confirmación le llega por correo con un enlace para ver o cancelar su reserva (se puede cancelar hasta 24 horas antes de la salida).
 Los circuitos (nombre, modalidad, cupo por defecto, horarios) se editan en el panel de circuitos de la misma sección; el texto en inglés se puede traducir automáticamente.`,

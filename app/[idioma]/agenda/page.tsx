@@ -6,6 +6,8 @@ import { GrillaEventos } from "@/components/cultura/Agenda";
 import { Vinculo as Link } from "@/components/i18n/Idioma";
 import { Icono } from "@/components/Iconos";
 import { EncabezadoPagina, Marca } from "@/components/Ui";
+import { agendaConBus } from "@/lib/buses/agenda";
+import { DIAS_AGENDA, datosDelBusParaMigue } from "@/lib/buses/migue";
 import { contenido, ocurrenciasDeAgenda } from "@/lib/datos";
 import { categoriasPopulares, proximosEventos } from "@/lib/cultura/agenda";
 import { fechaAnual, mesCorto } from "@/lib/fechas";
@@ -18,10 +20,10 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function Agenda() {
-  const [c, textos] = await Promise.all([contenido(), textosActuales()]);
+  const [c, textos, bus] = await Promise.all([contenido(), textosActuales(), datosDelBusParaMigue(DIAS_AGENDA)]);
   const t = textos.agenda;
   const ahora = Date.now();
-  const ocurrencias = ocurrenciasDeAgenda(c, ahora);
+  const ocurrencias = agendaConBus(ocurrenciasDeAgenda(c, ahora), bus, { idioma: c.idioma, nombreBus: textos.buses.turistico.titulo });
   const destacados = proximosEventos(ocurrencias.filter((o) => o.destacado), ahora, 3);
   const populares = categoriasPopulares(ocurrencias, ahora, 8);
 

@@ -139,7 +139,7 @@ test.describe("Planificá tu visita", () => {
     await page.reload();
     await expect(page.locator(".planificador--pasos")).toBeVisible();
     await expect(page.locator(".planificador--plan")).toHaveCount(0);
-    expect(await page.evaluate(() => localStorage.getItem("turismo-plan-visita"))).toBeNull();
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("turismo-plan-visita"))).toBeNull();
   });
 
   test("«Guardar en PDF o imprimir» arma la hoja de viaje: portada, mapa de cada día con calles y el QR de la visita", async ({ page }) => {

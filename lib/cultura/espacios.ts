@@ -6,7 +6,7 @@
  * municipales) y a la Dirección de Gestión Cultural (los cuatro centros culturales, donde se dictan los
  * talleres). Esas dos listas son fijas; los demás museos de la ciudad se reconocen por su clase.
  */
-import type { OcurrenciaAgenda } from "./agenda.ts";
+import { unaPorSerie, type OcurrenciaAgenda } from "./agenda.ts";
 import type { Taller } from "./talleres.ts";
 
 /** Dirección de Museos: los museos de la Municipalidad, en el orden del documento. */
@@ -49,10 +49,10 @@ export function museosDe<T extends LugarMinimo & { titulo: string }>(lugares: T[
   };
 }
 
-/** Las próximas fechas de la agenda en esos lugares (ya vienen vigentes y ordenadas). */
+/** Las próximas fechas de la agenda en esos lugares (ya vienen vigentes y ordenadas); las semanales, una sola vez. */
 export function actividadesEn(ocurrencias: OcurrenciaAgenda[], slugs: Iterable<string>): OcurrenciaAgenda[] {
   const lugares = new Set(slugs);
-  return ocurrencias.filter((o) => o.lugarSlug && lugares.has(o.lugarSlug));
+  return unaPorSerie(ocurrencias.filter((o) => o.lugarSlug && lugares.has(o.lugarSlug)));
 }
 
 /** Cuántas próximas fechas tiene cada lugar. */

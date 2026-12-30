@@ -245,11 +245,16 @@ export function fechaDeTarjeta(local: string, idioma: Idioma = "es", ahora = Dat
   return anio === fmt(idioma, "anio").format(ahora) ? texto : `${texto} ${anio}`;
 }
 
-/** Hora de la tarjeta: "09:00 h" ("9:00 AM", "09:00"); vacía si el evento es de día entero. */
-export function horaDeTarjeta(local: string, idioma: Idioma = "es"): string {
+/**
+ * Hora de la tarjeta: "09:00 h" ("9:00 AM", "09:00"); vacía si el evento es de día entero. Con `fin` el mismo
+ * día, el horario completo: "09:30 a 11:30 h" ("9:30 AM – 11:30 AM", "09:30 – 11:30").
+ */
+export function horaDeTarjeta(local: string, idioma: Idioma = "es", fin?: string): string {
   if (soloDia(local)) return "";
-  const hora = espacios(fmt(idioma, "hora").format(aInstante(local)));
-  return idioma === "es" ? `${hora} h` : hora;
+  const hora = (l: string) => espacios(fmt(idioma, "hora").format(aInstante(l)));
+  const cierre = fin && esFechaValida(fin) && !soloDia(fin) && fin.slice(0, 10) === local.slice(0, 10) ? hora(fin) : "";
+  const texto = cierre ? `${hora(local)} ${idioma === "es" ? "a" : "–"} ${cierre}` : hora(local);
+  return idioma === "es" ? `${texto} h` : texto;
 }
 
 /** Para el cuadradito de fecha: { dia: "7", mes: "NOV" }. */
