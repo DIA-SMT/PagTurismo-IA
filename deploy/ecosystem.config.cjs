@@ -10,8 +10,15 @@ module.exports = {
     cwd: "/srv/portalturismo/actual",
     script: "node_modules/next/dist/bin/next",
     args: "start -p 3007",
-    env: { NODE_ENV: "production" },
-    max_memory_restart: "700M",
+    env: {
+      NODE_ENV: "production",
+      // Al achicar fotos (sharp), Linux se queda con la memoria ya liberada, repartida en muchas zonas: el
+      // 29/12/2026, con dos rastreadores recorriendo el sitio, el portal pasó el tope y se reinició 15 veces.
+      // Con dos zonas, los mismos pedidos bajaron de 886 a 417 MB.
+      MALLOC_ARENA_MAX: "2",
+    },
+    // Red de seguridad: en uso normal queda bastante por debajo.
+    max_memory_restart: "1200M",
     error_file: "/srv/portalturismo/registros/error.log",
     out_file: "/srv/portalturismo/registros/salida.log",
   }],
