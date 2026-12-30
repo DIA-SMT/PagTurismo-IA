@@ -49,7 +49,7 @@ export default async function NuevaFicha({ params }: PageProps<"/admin/[coleccio
         permisos={{ editar: true, publicar: publica }}
         estado={publica ? "publicado" : "borrador"}
         inicial={INICIALES[esquema.id] ?? {}}
-        opciones={opcionesDeFormulario(filas)}
+        opciones={opcionesDeFormulario(filas, admin)}
       />
     </>
   );

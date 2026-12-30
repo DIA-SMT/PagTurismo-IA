@@ -30,6 +30,7 @@ import type { OcurrenciaAgenda } from "./cultura/agenda";
 import { areaDe } from "./cultura/areas";
 import { esCentroCultural, esMuseo, esMuseoMunicipal } from "./cultura/espacios";
 import { buscadorDeSedes, vincularSedes } from "./cultura/sedes";
+import { TIPO_OTRO, tiposDeEvento } from "./cultura/tipos-evento";
 import { esTallerAnual } from "./cultura/talleres";
 import { rutas } from "./rutas";
 import type {
@@ -49,6 +50,8 @@ export type Contenido = {
   etiquetas: Etiqueta[];
   /** Categorías de la agenda cultural. */
   categoriasAgenda: CategoriaAgenda[];
+  /** Tipos de evento, con el nombre en el idioma del pedido. */
+  tiposEvento: { id: string; titulo: string }[];
   sitio: Sitio;
   /** Si este pedido ve borradores. */
   conBorradores: boolean;
@@ -135,6 +138,7 @@ export async function leerContenido(conBorradores: boolean, idioma: Idioma): Pro
       .filter((k): k is CategoriaAgenda => !!k?.id && !!k?.titulo)
       .map((k) => ({ id: k.id, titulo: k.titulo, tono: Number.isInteger(k.tono) ? Math.min(3, Math.max(0, Number(k.tono))) : 0 }))
       .sort((a, b) => a.titulo.localeCompare(b.titulo, "es")),
+    tiposEvento: localizarDatos(tiposDeEvento(config("categorias-agenda")), idioma),
     sitio: { ...SITIO_VACIO, ...((config("sitio") ?? {}) as Partial<Sitio>) },
     conBorradores,
     idioma,
@@ -204,9 +208,10 @@ export function agendaDestacada(c: Contenido, ahora = Date.now(), cuantas = 3) {
 /* ---- Catálogo ---- */
 
 /** "Festividad", "Festival", "Festa"… */
-export function claseEvento(clase: Evento["clase"], idioma: Idioma) {
-  const t = textos(idioma).comun.tipos;
-  return t.claseEvento[clase] ?? t.evento;
+/** "Feria", "Taller"… Sin tipo, con «Otro» o con uno que ya no está: "Evento". */
+export function claseEvento(c: Contenido, clase: string) {
+  const tipo = clase === TIPO_OTRO.id ? undefined : c.tiposEvento.find((t) => t.id === clase);
+  return tipo?.titulo ?? textos(c.idioma).comun.tipos.evento;
 }
 
 /** "A pie · Guiada", "On foot · Guided"… */
@@ -247,7 +252,7 @@ export function catalogo(c: Contenido, ahora = Date.now()): ItemCatalogo[] {
     })),
     ...c.eventos.filter((e) => !eventoTerminado(e, ahora)).map((e): ItemCatalogo => ({
       entidad: "evento", slug: e.slug, url: rutas.evento(e.slug), titulo: e.titulo, resumen: e.resumen,
-      meta: [claseEvento(e.clase, c.idioma), e.fueraDeLaCiudad ? e.localidad || t.ui.fueraDeLaCiudad : e.sede].filter(Boolean).join(" · "),
+      meta: [claseEvento(c, e.clase), e.fueraDeLaCiudad ? e.localidad || t.ui.fueraDeLaCiudad : e.sede].filter(Boolean).join(" · "),
       imagen: e.imagen, categorias: e.categorias, etiquetas: e.etiquetas,
       gratis: e.costo.modalidad === "gratis", borrador: e.estado === "borrador", fueraDeLaCiudad: !!e.fueraDeLaCiudad,
     })),

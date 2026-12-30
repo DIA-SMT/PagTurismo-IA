@@ -2,8 +2,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { ESQUEMAS, ESQUEMA_TEMAS, esquemaDe } from "../lib/admin/esquemas.ts";
+import { ESQUEMAS, ESQUEMA_CATEGORIAS_AGENDA, ESQUEMA_TEMAS, esquemaDe } from "../lib/admin/esquemas.ts";
 import { limpiarFicha, slugDe, type Contexto } from "../lib/admin/limpiar.ts";
+import { FOTO_TEMA_NUEVO, sumarOpcion } from "../lib/admin/opciones.ts";
+import { TIPOS_INICIALES, tiposDeEvento } from "../lib/cultura/tipos-evento.ts";
 import { leerSemilla } from "../lib/db/semilla.ts";
 import { normalizarExperiencia, normalizarLugar } from "../lib/normalizar.ts";
 
@@ -11,6 +13,7 @@ const ctx: Contexto = {
   temas: new Set(["historia-y-patrimonio", "parques-y-aire-libre"]),
   etiquetas: new Set(["gratis", "a-pie"]),
   rubros: new Set(["musica"]),
+  tiposEvento: new Set([...TIPOS_INICIALES.map((t) => t.id), "otro"]),
   fichas: { lugares: new Set(["plaza-independencia", "casa-historica"]), experiencias: new Set(["city-tour-bus-turistico"]) },
 };
 
@@ -56,6 +59,57 @@ describe("campos obligatorios y tipos", () => {
   });
 });
 
+describe("tipos de evento y listas que se amplían desde la ficha", () => {
+  const evento = (clase: string) => limpiarFicha(esquemaDe("eventos")!, { titulo: "E", resumen: "R", clase, costo: { modalidad: "gratis" } }, ctx);
+
+  it("acepta los tipos de la lista y «otro», y ningún otro", () => {
+    for (const clase of ["taller", "taller-de-verano", "otro"]) assert.deepEqual(evento(clase).errores, {});
+    assert.ok(evento("concierto").errores.clase);
+  });
+
+  it("los tipos iniciales valen hasta que el equipo guarda los suyos", () => {
+    assert.equal(tiposDeEvento(undefined), TIPOS_INICIALES);
+    assert.equal(tiposDeEvento({ categorias: [] }), TIPOS_INICIALES);
+    assert.deepEqual(tiposDeEvento({ tipos: [{ id: "ronda", titulo: "Ronda" }, { id: "" }] }), [{ id: "ronda", titulo: "Ronda" }]);
+  });
+
+  it("sumar el primer tipo conserva los iniciales y no toca las categorías", () => {
+    const categorias = [{ id: "musica", titulo: "Música", tono: 0 }];
+    const r = sumarOpcion("tipos", { categorias }, "  Visita   guiada ");
+    assert.ok("datos" in r && r.datos);
+    assert.deepEqual(r.opcion, { id: "visita-guiada", titulo: "Visita guiada" });
+    assert.deepEqual(r.datos.tipos, [...TIPOS_INICIALES, { id: "visita-guiada", titulo: "Visita guiada" }]);
+    assert.equal(r.datos.categorias, categorias);
+  });
+
+  it("si ya existe devuelve la que está, sin nada que guardar", () => {
+    assert.deepEqual(sumarOpcion("tipos", {}, "TALLER de verano"), { opcion: { id: "taller-de-verano", titulo: "Taller de verano" } });
+    assert.deepEqual(sumarOpcion("tipos", {}, "Otro"), { opcion: { id: "otro", titulo: "Otro" } });
+    // El identificador puede no salir del nombre actual (se lo cambiaron): cuenta el nombre.
+    const datos = { categorias: [{ id: "charla", titulo: "Charlas" }] };
+    assert.deepEqual(sumarOpcion("rubros", datos, "charlas"), { opcion: { id: "charla", titulo: "Charlas" } });
+  });
+
+  it("rechaza nombres vacíos o larguísimos", () => {
+    for (const nombre of ["", "   ", "¡!", undefined, 5, "a".repeat(61)]) assert.ok("error" in sumarOpcion("rubros", {}, nombre), String(nombre));
+  });
+
+  it("lo que se suma pasa la revisión de su propia pantalla", () => {
+    const tema = sumarOpcion("temas", { categorias: [], etiquetas: [] }, "Talleres");
+    const rubro = sumarOpcion("rubros", {}, "Talleres de verano");
+    const tipo = sumarOpcion("tipos", {}, "Ronda");
+    assert.ok("datos" in tema && "datos" in rubro && "datos" in tipo);
+    assert.equal((tema.datos!.categorias as { imagen: string }[])[0].imagen, FOTO_TEMA_NUEVO);
+    assert.deepEqual(limpiarFicha(ESQUEMA_TEMAS, tema.datos, ctx).errores, {});
+    assert.deepEqual(limpiarFicha(ESQUEMA_CATEGORIAS_AGENDA, rubro.datos, ctx).errores, {});
+    assert.deepEqual(limpiarFicha(ESQUEMA_CATEGORIAS_AGENDA, tipo.datos, ctx).errores, {});
+  });
+
+  it("no se puede cargar un tipo «otro»: ya existe siempre", () => {
+    assert.ok(limpiarFicha(ESQUEMA_CATEGORIAS_AGENDA, { tipos: [{ id: "otro", titulo: "Otro" }] }, ctx).errores["tipos.0.id"]);
+  });
+});
+
 describe("reglas entre campos", () => {
   it("Reservar exige el enlace al sistema de reservas", () => {
     const { errores } = limpiarFicha(esquemaDe("experiencias")!, {
@@ -91,6 +145,7 @@ describe("el contenido inicial pasa por los formularios sin perder nada", () => 
     temas: new Set(taxonomia.categorias.map((c) => c.id)),
     etiquetas: new Set(taxonomia.etiquetas.map((e) => e.id)),
     rubros: new Set(),
+    tiposEvento: new Set([...TIPOS_INICIALES.map((t) => t.id), "otro"]),
     fichas,
   };
 

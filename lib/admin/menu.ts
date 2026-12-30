@@ -33,7 +33,7 @@ export function seccionesDelMenu(p: Permisos): SeccionMenu[] {
       grupo: "Cultura",
       secciones: [
         ve(p, "cultura") && deEsquema("eventos", "Agenda cultural"),
-        puede(p, "cultura", "configurar") && { href: "/admin/categorias-agenda", texto: "Categorías de la agenda", icono: "etiqueta" },
+        puede(p, "cultura", "configurar") && { href: "/admin/categorias-agenda", texto: "Tipos y categorías", icono: "etiqueta" },
       ],
     },
     {

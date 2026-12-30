@@ -100,7 +100,7 @@ export default async function FichaEvento({ params }: PageProps<"/[idioma]/agend
 
       <EncabezadoPagina
         migas={[{ texto: textos.agenda.titulo, url: "/agenda" }, { texto: e.titulo }]}
-        kicker={claseEvento(e.clase, c.idioma)}
+        kicker={claseEvento(c, e.clase)}
         titulo={e.titulo}
         bajada={e.resumen}
       >

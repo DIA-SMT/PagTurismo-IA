@@ -133,7 +133,7 @@ export const normalizarEvento = (c: Record<string, unknown>, slug: string): Even
   const dia = Number(r?.dia);
   return {
     ...comun(c, slug),
-    clase: (texto(c.clase) || "otro") as Evento["clase"],
+    clase: texto(c.clase) || "otro",
     descripcion: opcional(c.descripcion),
     recurrente: mes >= 1 && mes <= 12 ? { mes, dia: dia >= 1 && dia <= 31 ? dia : undefined } : undefined,
     lugar: opcional(c.lugar),

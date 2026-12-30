@@ -7,6 +7,7 @@
  * Sin dependencias del servidor: lo usan las acciones del panel y las pruebas.
  */
 
+import { TIPO_OTRO } from "../cultura/tipos-evento.ts";
 import { aInstante, esFechaValida } from "../fechas.ts";
 import type { Campo, Esquema } from "./esquemas.ts";
 
@@ -18,6 +19,8 @@ export type Contexto = {
   etiquetas: Set<string>;
   /** Categorías de la agenda cultural. */
   rubros: Set<string>;
+  /** Tipos de evento, con «otro». */
+  tiposEvento: Set<string>;
   /** Slugs existentes por colección, para los campos de relación. */
   fichas: Record<string, Set<string>>;
 };
@@ -66,6 +69,14 @@ function limpiarCampo(campo: Campo, valor: unknown, ruta: string, ctx: Contexto,
     case "opciones": {
       if (vacio(valor)) return falta();
       if (!campo.opciones.some((o) => o.valor === valor)) {
+        errores[ruta] = "Elegí una de las opciones.";
+        return undefined;
+      }
+      return valor;
+    }
+    case "tipoEvento": {
+      if (vacio(valor)) return falta();
+      if (typeof valor !== "string" || !ctx.tiposEvento.has(valor)) {
         errores[ruta] = "Elegí una de las opciones.";
         return undefined;
       }
@@ -207,6 +218,10 @@ function reglasDeColeccion(esquema: Esquema, d: Json, errores: Record<string, st
         vistos.add(id);
       });
     };
+    ids(d.tipos, "tipos");
+    (Array.isArray(d.tipos) ? (d.tipos as Json[]) : []).forEach((t, i) => {
+      if (t.id === TIPO_OTRO.id) errores[`tipos.${i}.id`] = "«Otro» ya está siempre disponible.";
+    });
     ids(d.categorias, "categorias");
     ids(d.etiquetas, "etiquetas");
   }

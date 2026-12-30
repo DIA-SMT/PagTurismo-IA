@@ -15,12 +15,15 @@ type Base = { nombre: string; etiqueta: string; ayuda?: string; requerido?: bool
 type Traducible = { traducible?: boolean };
 
 export type Campo =
-  | (Base & Traducible & { tipo: "texto" | "url" | "correo"; marcador?: string })
+  /** `completaCon`: si queda vacío, se arma con ese otro campo de la misma fila (el identificador, con el nombre). */
+  | (Base & Traducible & { tipo: "texto" | "url" | "correo"; marcador?: string; completaCon?: string })
   | (Base & Traducible & { tipo: "parrafo"; filas?: number })
   | (Base & { tipo: "numero"; min?: number; max?: number })
   | (Base & { tipo: "booleano" })
   | (Base & { tipo: "opciones"; opciones: { valor: string; texto: string }[] })
   | (Base & { tipo: "temas" | "etiquetas" | "rubros" })
+  /** Uno de los tipos de evento que administra el equipo (lib/cultura/tipos-evento.ts). */
+  | (Base & { tipo: "tipoEvento" })
   | (Base & { tipo: "relacion"; coleccion: string; multiple?: boolean })
   | (Base & { tipo: "imagen" })
   /** Solo la dirección de una imagen (texto), con botón para subirla. La usan los temas. */
@@ -218,11 +221,7 @@ export const ESQUEMAS: Esquema[] = [
     secciones: [
       { titulo: "Lo principal", campos: [
         titulo,
-        { tipo: "opciones", nombre: "clase", etiqueta: "Tipo", requerido: true, ancho: "medio", opciones: [
-          { valor: "efemeride", texto: "Fecha del calendario (efeméride)" }, { valor: "festividad", texto: "Festividad" },
-          { valor: "espectaculo", texto: "Espectáculo" }, { valor: "feria", texto: "Feria" },
-          { valor: "deportivo", texto: "Deportivo" }, { valor: "otro", texto: "Otro" },
-        ] },
+        { tipo: "tipoEvento", nombre: "clase", etiqueta: "Tipo", requerido: true, ancho: "medio" },
         { tipo: "booleano", nombre: "fueraDeLaCiudad", etiqueta: "Es fuera de San Miguel de Tucumán", ancho: "medio" },
         resumen,
         { tipo: "booleano", nombre: "destacado", etiqueta: "Destacado", ancho: "medio", ayuda: "Aparece primero en la agenda y en la portada." },
@@ -448,14 +447,20 @@ export const ESQUEMA_SITIO: Esquema = {
   ],
 };
 
+/** Lo que tiene cada opción de una lista: el nombre y el identificador que guardan las fichas. */
+const nombreDeOpcion: Campo = { tipo: "texto", nombre: "titulo", etiqueta: "Nombre", traducible: true, requerido: true, ancho: "medio" };
+const identificador: Campo = {
+  tipo: "texto", nombre: "id", etiqueta: "Identificador", requerido: true, ancho: "medio", completaCon: "titulo",
+  ayuda: "Se completa solo con el nombre.",
+};
+
 export const ESQUEMA_TEMAS: Esquema = {
   id: "temas", titulo: "Temas y etiquetas", singular: "tema", nuevo: "", icono: "etiqueta",
   descripcion: "Los temas del catálogo y las etiquetas secundarias.",
   secciones: [
     { titulo: "Temas", descripcion: "No cambies el identificador de un tema existente: las fichas lo usan para relacionarse.", campos: [
       { tipo: "lista", nombre: "categorias", etiqueta: "Temas", resumen: "titulo", textoAgregar: "Agregar tema", campos: [
-        { tipo: "texto", nombre: "id", etiqueta: "Identificador", requerido: true, ancho: "medio", marcador: "historia-y-patrimonio" },
-        { tipo: "texto", nombre: "titulo", etiqueta: "Nombre", traducible: true, requerido: true, ancho: "medio" },
+        nombreDeOpcion, identificador,
         { tipo: "parrafo", nombre: "detalle", etiqueta: "Texto", traducible: true, filas: 2 },
         { tipo: "rutaImagen", nombre: "imagen", etiqueta: "Imagen", requerido: true,
           ayuda: "Una foto, o una ilustración recortada (PNG con fondo transparente)." },
@@ -465,22 +470,23 @@ export const ESQUEMA_TEMAS: Esquema = {
     ] },
     { titulo: "Etiquetas", campos: [
       { tipo: "lista", nombre: "etiquetas", etiqueta: "Etiquetas", resumen: "titulo", textoAgregar: "Agregar etiqueta", campos: [
-        { tipo: "texto", nombre: "id", etiqueta: "Identificador", requerido: true, ancho: "medio" },
-        { tipo: "texto", nombre: "titulo", etiqueta: "Nombre", traducible: true, requerido: true, ancho: "medio" },
+        nombreDeOpcion, identificador,
       ] },
     ] },
   ],
 };
 
-/** Categorías de la agenda cultural (módulo cultura). */
+/** Tipos y categorías de la agenda cultural (módulo cultura). */
 export const ESQUEMA_CATEGORIAS_AGENDA: Esquema = {
-  id: "categorias-agenda", titulo: "Categorías de la agenda", singular: "categoría", nuevo: "", icono: "etiqueta",
-  descripcion: "Música, teatro, ferias… Ordenan y filtran la agenda cultural.",
+  id: "categorias-agenda", titulo: "Tipos y categorías de la agenda", singular: "tipo o categoría", nuevo: "", icono: "etiqueta",
+  descripcion: "El tipo de cada evento (feria, taller…) y las categorías que filtran la agenda (música, teatro…).",
   secciones: [
+    { titulo: "Tipos de evento", descripcion: "Se ven arriba del título, en la página de cada evento. Además de estos, siempre está «Otro», que se lee «Evento».", campos: [
+      { tipo: "lista", nombre: "tipos", etiqueta: "Tipos", resumen: "titulo", textoAgregar: "Agregar tipo", campos: [nombreDeOpcion, identificador] },
+    ] },
     { titulo: "Categorías", descripcion: "No cambies el identificador de una categoría existente: los eventos lo usan.", campos: [
       { tipo: "lista", nombre: "categorias", etiqueta: "Categorías", resumen: "titulo", textoAgregar: "Agregar categoría", campos: [
-        { tipo: "texto", nombre: "id", etiqueta: "Identificador", requerido: true, ancho: "medio", marcador: "musica" },
-        { tipo: "texto", nombre: "titulo", etiqueta: "Nombre", traducible: true, requerido: true, ancho: "medio" },
+        nombreDeOpcion, identificador,
         { tipo: "numero", nombre: "tono", etiqueta: "Color (0 a 3)", ancho: "medio", min: 0, max: 3,
           ayuda: "0 azul · 1 verde · 2 amarillo · 3 violeta. Es decorativo." },
       ] },

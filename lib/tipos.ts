@@ -123,7 +123,8 @@ export type Ocurrencia = {
 };
 
 export type Evento = Comun & {
-  clase: "efemeride" | "festividad" | "espectaculo" | "feria" | "deportivo" | "otro";
+  /** Tipo de evento (configuracion/categorias-agenda, lib/cultura/tipos-evento.ts) u "otro". */
+  clase: string;
   descripcion?: string;
   /** Fecha que se repite cada año. Sirve para el calendario, no para la agenda. */
   recurrente?: { dia?: number; mes: number };

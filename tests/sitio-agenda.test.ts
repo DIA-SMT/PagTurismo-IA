@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { describe, it } from "node:test";
 
+import { TIPOS_INICIALES } from "../lib/cultura/tipos-evento.ts";
 import { esquemaDe } from "../lib/admin/esquemas.ts";
 import { limpiarFicha, SLUG_VALIDO, type Contexto } from "../lib/admin/limpiar.ts";
 import { fotoOriginal, fotosDeEventoDesdeHtml, lugarDesdeHtml, slugsDelSitemap } from "../lib/cultura/sitio-agenda.ts";
@@ -110,7 +111,7 @@ describe("páginas fijas de la Agenda → fichas (datos/cultura/paginas-agenda.j
   const ctx: Contexto = {
     temas: new Set(config.categorias.map((c) => c.id)),
     etiquetas: new Set(config.etiquetas.map((e) => e.id)),
-    rubros: new Set(),
+    rubros: new Set(), tiposEvento: new Set([...TIPOS_INICIALES.map((t) => t.id), "otro"]),
     fichas: porColeccion,
   };
 
@@ -159,7 +160,7 @@ describe("Ente Tucumán Turismo → fichas (datos/turismo/ente-tucuman-turismo.j
   for (const f of [...semilla, ...agenda, ...espacios, ...ente.fichas]) (porColeccion[f.coleccion] ??= new Set()).add(f.slug);
   const ctx: Contexto = {
     temas: new Set(config.categorias.map((c) => c.id)), etiquetas: new Set(config.etiquetas.map((e) => e.id)),
-    rubros: new Set(rubros.categorias.map((c) => c.id)), fichas: porColeccion,
+    rubros: new Set(rubros.categorias.map((c) => c.id)), tiposEvento: new Set([...TIPOS_INICIALES.map((t) => t.id), "otro"]), fichas: porColeccion,
   };
   const nuevas = ente.fichas.filter((f) => "titulo" in f.datos);
 

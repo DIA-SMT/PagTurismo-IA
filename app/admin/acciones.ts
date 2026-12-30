@@ -7,10 +7,12 @@ import { mensajeDeErrorDb, type EstadoAccion } from "@/lib/admin/acciones";
 import { contextoDeLimpieza, referenciasA, todasLasFichas } from "@/lib/admin/datos";
 import { ESQUEMA_CATEGORIAS_AGENDA, ESQUEMA_SITIO, ESQUEMA_TEMAS, esquemaDe } from "@/lib/admin/esquemas";
 import { SLUG_VALIDO, limpiarFicha, slugDe } from "@/lib/admin/limpiar";
+import { LISTAS_AMPLIABLES, esListaAmpliable, sumarOpcion, type Opcion } from "@/lib/admin/opciones";
 import { comoAdmin, requerirAdmin, type Admin } from "@/lib/admin/sesion";
 import { MODULOS, puede, puedeContenido, type Modulo } from "@/lib/permisos";
 import { guardarFoto } from "@/lib/almacenamiento";
 import { cerrarSesion } from "@/lib/auth";
+import { TIPO_OTRO } from "@/lib/cultura/tipos-evento";
 import { conBase } from "@/lib/db";
 
 export async function salirDelPanel() {
@@ -132,16 +134,17 @@ export async function guardarConfiguracion(_previo: EstadoAccion, form: FormData
     }
   }
   if (cual === "categorias-agenda") {
-    // Una categoría que todavía usa algún evento no se puede quitar.
-    const quedan = new Set(((datos.categorias ?? []) as { id: string }[]).map((c) => c.id));
-    const usadas = new Map<string, string[]>();
-    for (const f of filas.filter((x) => x.coleccion === "eventos")) {
-      for (const id of Array.isArray(f.datos.rubros) ? (f.datos.rubros as string[]) : []) {
-        if (!quedan.has(id)) usadas.set(id, [...(usadas.get(id) ?? []), String(f.datos.titulo ?? f.slug)]);
+    // Un tipo o una categoría que todavía usa algún evento no se puede quitar.
+    for (const [lista, campo] of [["tipos", "clase"], ["categorias", "rubros"]] as const) {
+      const quedan = new Set(((datos[lista] ?? []) as { id: string }[]).map((c) => c.id));
+      if (lista === "tipos") quedan.add(TIPO_OTRO.id);
+      const usadas = new Map<string, string[]>();
+      for (const f of filas.filter((x) => x.coleccion === "eventos")) {
+        for (const id of [f.datos[campo] ?? []].flat() as string[]) {
+          if (id && !quedan.has(id)) usadas.set(id, [...(usadas.get(id) ?? []), String(f.datos.titulo ?? f.slug)]);
+        }
       }
-    }
-    if (usadas.size) {
-      errores.categorias = `No se puede quitar porque la usan eventos: ${[...usadas].map(([id, ev]) => `«${id}» (${ev.slice(0, 3).join(", ")}${ev.length > 3 ? ` y ${ev.length - 3} más` : ""})`).join("; ")}.`;
+      if (usadas.size) errores[lista] = `No se puede quitar porque la usan eventos: ${[...usadas].map(([id, ev]) => `«${id}» (${ev.slice(0, 3).join(", ")}${ev.length > 3 ? ` y ${ev.length - 3} más` : ""})`).join("; ")}.`;
     }
   }
   if (Object.keys(errores).length) return { error: "Revisá los campos marcados.", errores };
@@ -158,6 +161,37 @@ export async function guardarConfiguracion(_previo: EstadoAccion, form: FormData
   }
   revalidatePath("/", "layout");
   return { ok: true, mensaje: "Guardado. Ya se ve en el sitio." };
+}
+
+/**
+ * Suma un tipo de evento, una categoría de la agenda o un tema sin salir de la ficha que se está cargando.
+ * Lee y guarda en la misma transacción: si dos personas agregan a la vez, quedan las dos.
+ */
+export async function agregarOpcion(lista: unknown, nombre: unknown): Promise<{ opcion?: Opcion; error?: string }> {
+  const admin = await requerirAdmin();
+  if (!esListaAmpliable(lista)) return { error: "Lista desconocida." };
+  const { configuracion, modulo } = LISTAS_AMPLIABLES[lista];
+  if (!puede(admin, modulo, "configurar")) return { error: "Tu usuario no puede agregar opciones a esta lista." };
+  try {
+    const r = await conBase(comoAdmin(admin), async (q) => {
+      const [fila] = await q<{ datos: Record<string, unknown> }>(
+        "select datos from public.contenidos where coleccion = 'configuracion' and slug = $1 for update", [configuracion]);
+      const suma = sumarOpcion(lista, fila?.datos ?? {}, nombre);
+      if ("datos" in suma && suma.datos) {
+        await q(
+          `insert into public.contenidos (coleccion, slug, estado, datos) values ('configuracion', $1, 'publicado', $2::text::jsonb)
+           on conflict (coleccion, slug) do update set datos = excluded.datos`,
+          [configuracion, JSON.stringify(suma.datos)],
+        );
+      }
+      return suma;
+    });
+    if ("error" in r) return { error: r.error };
+    revalidatePath("/", "layout");
+    return { opcion: r.opcion };
+  } catch (e) {
+    return { error: mensajeDeErrorDb(e) };
+  }
 }
 
 /** Borra una ficha si ninguna otra la usa. */
