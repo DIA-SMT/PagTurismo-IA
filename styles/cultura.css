@@ -186,10 +186,12 @@
 .tarjeta-evento__acceso { left: 0.85rem; background: #fff; color: #09345f; }
 .tarjeta-evento__destacado { right: 0.85rem; background: #f4c430; color: #071f3d; }
 .tarjeta-evento__cuerpo { display: flex; flex: 1; flex-direction: column; padding: 1.1rem 1.15rem 1.3rem; }
-.tarjeta-evento__meta { display: flex; justify-content: space-between; gap: 1rem; color: var(--c-azul-700); }
+.tarjeta-evento__meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.15rem 1rem; color: var(--c-azul-700); }
 .tarjeta-evento__meta strong { font-weight: 800; }
 .tarjeta-evento__meta strong::first-letter { text-transform: uppercase; }
 .tarjeta-evento__meta span { display: inline-flex; align-items: center; gap: 0.3rem; color: var(--c-ink-soft); white-space: nowrap; }
+.tarjeta-evento__serie { display: flex; align-items: center; gap: 0.35rem; margin-top: 0.35rem; color: var(--c-ink-soft); font-size: var(--fs-sm); font-weight: var(--fw-semi); }
+.tarjeta-evento__serie svg { flex: none; }
 .tarjeta-evento__marcas { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 0.6rem; }
 .tarjeta-evento__rubros { display: flex; flex-wrap: wrap; gap: 0.35rem 0.75rem; margin: 0.9rem 0 0.4rem; }
 .tarjeta-evento__rubros span { color: var(--c-azul-700); font-size: 0.72rem; font-weight: 850; letter-spacing: 0.08em; text-transform: uppercase; }

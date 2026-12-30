@@ -388,6 +388,11 @@ a.adm-dato:hover { border-color: var(--c-azul-300); box-shadow: var(--a-sombra-a
 .adm-lista__resumen { flex: 1; min-width: 0; overflow: hidden; color: var(--a-tinta); font-weight: var(--fw-fuerte); text-overflow: ellipsis; white-space: nowrap; }
 .adm-lista__cuerpo { padding: 1rem; }
 .adm-lista__vacia { padding: 1rem; border: 1px dashed var(--c-borde-campo); border-radius: var(--r-lg); color: var(--a-gris); font-size: 0.92rem; text-align: center; }
+.adm-lista__acciones { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.adm-lista__item > .adm-lista__cabecera:last-child { border-bottom: 0; }
+/* Armar todas las fechas de una actividad semanal */
+.adm-repetir { background: var(--a-tarjeta); }
+.adm-repetir__resumen { margin: 1rem 0 0.75rem; color: var(--a-tinta); }
 
 /* Imagen */
 .adm-imagen { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: 1rem; align-items: start; }

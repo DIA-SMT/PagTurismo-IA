@@ -7,7 +7,7 @@ import { Icono } from "./Iconos";
 import { Vinculo as Link, useIdioma, useTextos } from "@/components/i18n/Idioma";
 import {
   CUANDOS, contarPorDia, esMes, filtrarAgenda, filtrosAUrl, hayFiltrosDeContenido, intensidad, leerFiltrosAgenda, mesDe,
-  opcionesConFechas, proximosDias, semanasDelMes, sumarMeses, type FiltrosAgenda, type OcurrenciaAgenda,
+  opcionesConFechas, proximosDias, semanasDelMes, sumarMeses, unaPorSerie, type FiltrosAgenda, type OcurrenciaAgenda,
 } from "@/lib/cultura/agenda";
 import { AREAS } from "@/lib/cultura/areas";
 import { formatear } from "@/lib/i18n/definir";
@@ -92,7 +92,11 @@ export function AgendaFiltrable({ ocurrencias, categorias, populares = [], ahora
   const opciones = useMemo(() => opcionesConFechas(ocurrencias, ahora), [ocurrencias, ahora]);
   const rubrosVisibles = categorias.filter((k) => opciones.rubros.has(k.id));
 
-  const lista = useMemo(() => filtrarAgenda(ocurrencias, f, ahora), [ocurrencias, f, ahora]);
+  // Sin una fecha elegida, lo que se repite cada semana aparece una vez, en su próxima fecha.
+  const lista = useMemo(() => {
+    const fechas = filtrarAgenda(ocurrencias, f, ahora);
+    return f.cuando === "proximos" ? unaPorSerie(fechas) : fechas;
+  }, [ocurrencias, f, ahora]);
   // El calendario cuenta lo que coincide con la búsqueda y los filtros, sin el filtro de fecha.
   const delMes = useMemo(
     () => contarPorDia(filtrarAgenda(ocurrencias, { ...f, cuando: "proximos", fecha: "" }, ahora), mes),

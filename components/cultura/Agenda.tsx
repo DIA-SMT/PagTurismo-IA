@@ -36,7 +36,7 @@ export function TarjetaEvento({ o, categorias, titulo: Titulo = "h3" }: {
   const { cultura: t, agenda: ta, comun } = useTextos();
   const rubros = o.rubros.map((r) => categorias.get(r)).filter((k): k is CategoriaAgenda => !!k);
   const estado = ESTADO_TONO[o.estado];
-  const hora = horaDeTarjeta(o.inicio, idioma);
+  const hora = horaDeTarjeta(o.inicio, idioma, o.fin);
   const modalidad = o.costo?.modalidad ?? (o.gratis ? "gratis" : "consultar");
   const acceso = modalidad === "gratis" ? t.gratis : modalidad === "pago" ? o.costo?.detalle || t.tarjeta.pago : t.tarjeta.consultar;
   const [vertical, setVertical] = useState(false);
@@ -59,11 +59,17 @@ export function TarjetaEvento({ o, categorias, titulo: Titulo = "h3" }: {
           <strong>{fechaDeTarjeta(o.inicio, idioma)}</strong>
           {hora && <span><Icono nombre="reloj" tamano={15} /> {hora}</span>}
         </span>
-        {(estado || o.enCurso || o.fueraDeLaCiudad) && (
+        {o.serie && <span className="tarjeta-evento__serie"><Icono nombre="calendario" tamano={15} /> {o.serie}</span>}
+        {(estado || o.enCurso || o.fueraDeLaCiudad || o.reserva) && (
           <span className="tarjeta-evento__marcas">
             {estado && <span className={`estado estado--${estado}`}>{ta.estado[o.estado]}</span>}
             {o.enCurso && o.estado !== "cancelado" && <span className="estado estado--ok">{ta.estado.enCurso}</span>}
             {o.fueraDeLaCiudad && <span className="marca marca--alerta">{comun.ui.fueraDeLaCiudad}</span>}
+            {o.reserva && (
+              <span className={`estado estado--${o.reserva.libres ? "ok" : "aviso"}`}>
+                {o.reserva.libres === 0 ? t.tarjeta.completa : o.reserva.libres === 1 ? t.tarjeta.ultimoLugar : formatear(t.tarjeta.lugares, { n: o.reserva.libres })}
+              </span>
+            )}
           </span>
         )}
         {rubros.length > 0 && (
@@ -78,7 +84,7 @@ export function TarjetaEvento({ o, categorias, titulo: Titulo = "h3" }: {
             <span>{o.sede || o.lugar}{o.direccion && <small>{o.direccion}</small>}</span>
           </span>
         )}
-        <span className="tarjeta-evento__ver">{t.tarjeta.verEvento} <Icono nombre="flecha-diagonal" tamano={18} /></span>
+        <span className="tarjeta-evento__ver">{!o.reserva ? t.tarjeta.verEvento : o.reserva.libres ? t.tarjeta.reservar : t.tarjeta.verSalidas} <Icono nombre="flecha-diagonal" tamano={18} /></span>
       </span>
     </Link>
   );

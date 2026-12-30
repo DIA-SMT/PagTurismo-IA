@@ -7,6 +7,7 @@ import { Compartir, Galeria, MapaEmbebido } from "@/components/cultura/Piezas";
 import { Vinculo as Link } from "@/components/i18n/Idioma";
 import { Icono } from "@/components/Iconos";
 import { AvisoBorrador, Aviso, AvisoSinTraducir, EncabezadoPagina, FotoFicha, Fuentes, Marca } from "@/components/Ui";
+import { describirSerie } from "@/lib/cultura/repeticion";
 import { contenido, porSlug, claseEvento } from "@/lib/datos";
 import { aInstante, esFechaValida, fechaAnual, formatearOcurrencia, nombreMes, ocurrenciasVigentes } from "@/lib/fechas";
 import { formatear } from "@/lib/i18n/definir";
@@ -62,6 +63,7 @@ export default async function FichaEvento({ params }: PageProps<"/[idioma]/agend
 
   const ahora = Date.now();
   const proximas = ocurrenciasVigentes([e], ahora);
+  const serie = describirSerie(proximas, c.idioma);
   const pasadas = e.ocurrencias.filter((o) => esFechaValida(o.inicio) && !proximas.some((p) => p.inicio === o.inicio));
   const lugar = e.lugar ? porSlug(c.lugares, e.lugar) : undefined;
   const sede = e.fueraDeLaCiudad ? e.localidad || e.sede : lugar?.titulo ?? e.sede;
@@ -79,6 +81,28 @@ export default async function FichaEvento({ params }: PageProps<"/[idioma]/agend
     const p = new URLSearchParams({ action: "TEMPLATE", text: e.titulo, dates: `${utc(ini)}/${utc(fin)}`, details: e.resumen, location: [sede, direccion].filter(Boolean).join(", ") });
     return `https://calendar.google.com/calendar/render?${p}`;
   })() : undefined;
+
+  // De una actividad semanal alcanza con las primeras: el resto, detrás de «Ver las otras fechas» (salvo que haya
+  // alguna cancelada o cambiada, que se tiene que ver).
+  const aLaVista = serie && proximas.length > 5 && proximas.slice(4).every((o) => o.estado === "confirmado") ? 4 : proximas.length;
+  const fila = (o: (typeof proximas)[number]) => {
+    const enCurso = o.enCurso && o.estado === "confirmado";
+    return (
+      <li key={o.inicio} className={o.estado === "cancelado" ? "lista-fechas__apagada" : undefined}>
+        <div>
+          <strong>{formatearOcurrencia(o, c.idioma)}</strong>
+          {(o.sede || sede) && <span className="dato-ficha__nota">{o.sede || sede}</span>}
+          {o.nota && <span className="dato-ficha__nota">{o.nota}</span>}
+        </div>
+        <Marca tipo={enCurso ? "exito" : ESTADO[o.estado]}>{enCurso ? te.enCurso : te[o.estado]}</Marca>
+        {(o.estado === "confirmado" || o.estado === "reprogramado") && (
+          <a className="enlace-flecha" href={enlaceCalendario(e, o, o.sede || sede)} download={`${e.slug}.ics`}>
+            <Icono nombre="calendario" tamano={16} /> {t.agregarAlCalendario}
+          </a>
+        )}
+      </li>
+    );
+  };
 
   return (
     <>
@@ -124,27 +148,22 @@ export default async function FichaEvento({ params }: PageProps<"/[idioma]/agend
 
           <section aria-labelledby="fechas">
             <h2 id="fechas">{t.proximasFechas}</h2>
+            {serie && (
+              <p className="serie-fechas">
+                <Icono nombre="calendario" tamano={20} />
+                <span><strong>{serie.dias}</strong> · {serie.horario} · {serie.hasta}</span>
+              </p>
+            )}
             {proximas.length > 0 ? (
-              <ul className="lista-fechas">
-                {proximas.map((o) => {
-                  const enCurso = o.enCurso && o.estado === "confirmado";
-                  return (
-                    <li key={o.inicio} className={o.estado === "cancelado" ? "lista-fechas__apagada" : undefined}>
-                      <div>
-                        <strong>{formatearOcurrencia(o, c.idioma)}</strong>
-                        {(o.sede || sede) && <span className="dato-ficha__nota">{o.sede || sede}</span>}
-                        {o.nota && <span className="dato-ficha__nota">{o.nota}</span>}
-                      </div>
-                      <Marca tipo={enCurso ? "exito" : ESTADO[o.estado]}>{enCurso ? te.enCurso : te[o.estado]}</Marca>
-                      {(o.estado === "confirmado" || o.estado === "reprogramado") && (
-                        <a className="enlace-flecha" href={enlaceCalendario(e, o, o.sede || sede)} download={`${e.slug}.ics`}>
-                          <Icono nombre="calendario" tamano={16} /> {t.agregarAlCalendario}
-                        </a>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
+              <>
+                <ul className="lista-fechas">{proximas.slice(0, aLaVista).map(fila)}</ul>
+                {proximas.length > aLaVista && (
+                  <details className="mas-fechas">
+                    <summary>{formatear(t.masFechas, { n: proximas.length - aLaVista })}</summary>
+                    <ul className="lista-fechas">{proximas.slice(aLaVista).map(fila)}</ul>
+                  </details>
+                )}
+              </>
             ) : (
               <p className="texto-suave">
                 {r

@@ -55,7 +55,7 @@ export const cultura = definir({
       verAgenda: "Ver agenda completa",
       destacados: "Para no perderse",
     },
-    tarjeta: { verEvento: "Ver evento", pago: "Pago", consultar: "Consultar" },
+    tarjeta: { verEvento: "Ver evento", pago: "Pago", consultar: "Consultar", reservar: "Reservar lugar", verSalidas: "Ver otras salidas", lugares: "{n} lugares libres", ultimoLugar: "Último lugar", completa: "Completa" },
     semana: {
       titulo: "La semana en la agenda",
       verCalendario: "Ver el calendario del mes",
@@ -169,7 +169,7 @@ export const cultura = definir({
       verAgenda: "See full calendar",
       destacados: "Don't miss",
     },
-    tarjeta: { verEvento: "See event", pago: "Paid", consultar: "Ask for price" },
+    tarjeta: { verEvento: "See event", pago: "Paid", consultar: "Ask for price", reservar: "Book a seat", verSalidas: "See other departures", lugares: "{n} seats left", ultimoLugar: "Last seat", completa: "Full" },
     semana: {
       titulo: "The week ahead",
       verCalendario: "See the monthly calendar",
@@ -283,7 +283,7 @@ export const cultura = definir({
       verAgenda: "Ver agenda completa",
       destacados: "Para não perder",
     },
-    tarjeta: { verEvento: "Ver evento", pago: "Pago", consultar: "Consultar" },
+    tarjeta: { verEvento: "Ver evento", pago: "Pago", consultar: "Consultar", reservar: "Reservar lugar", verSalidas: "Ver outras saídas", lugares: "{n} vagas livres", ultimoLugar: "Última vaga", completa: "Lotada" },
     semana: {
       titulo: "A semana na agenda",
       verCalendario: "Ver o calendário do mês",

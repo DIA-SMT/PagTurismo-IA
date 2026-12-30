@@ -11,6 +11,8 @@ import { estadoInicial, type EstadoAccion } from "@/lib/admin/acciones";
 import { ESQUEMAS, ESQUEMA_CATEGORIAS_AGENDA, ESQUEMA_SITIO, ESQUEMA_TEMAS, type Campo } from "@/lib/admin/esquemas";
 import { IDIOMAS_TRADUCCION, slugDe } from "@/lib/admin/limpiar";
 import type { ListaAmpliable } from "@/lib/admin/opciones";
+import { DIAS_SEMANA, armarFechas, diaDeLaSemana, sumarFechas, type Repeticion } from "@/lib/cultura/repeticion";
+import { esFechaValida, formatearOcurrencia } from "@/lib/fechas";
 import { ponerTraduccion, textosTraducibles, traduccionDe, type TextoTraducible } from "@/lib/admin/traducibles";
 import { LOCALE, localizarRuta } from "@/lib/i18n/config";
 
@@ -503,11 +505,100 @@ function AgregarOpcion({ lista, texto, ayuda, alAgregar }: { lista: ListaAmpliab
   );
 }
 
+/** «lunes, miércoles y viernes» */
+const enumerar = (dias: number[]) => new Intl.ListFormat("es-AR", { type: "conjunction" }).format(DIAS_SEMANA.filter((d) => dias.includes(d.dia)).map((d) => d.nombre));
+
+/**
+ * «Todos los lunes y miércoles de enero, de 9:30 a 11:30»: se eligen los días, el período y el horario, y se cargan
+ * todas las fechas juntas. Empieza con lo que ya diga la primera fecha cargada.
+ */
+function RepetirCadaSemana({ filas, alAgregar, cerrar }: { filas: Json[]; alAgregar: (filas: Json[]) => void; cerrar: () => void }) {
+  const [r, setR] = useState<Repeticion>(() => {
+    const primera = filas.find((f) => esFechaValida(String(f?.inicio ?? "")));
+    const inicio = String(primera?.inicio ?? "");
+    const fin = String(primera?.fin ?? "");
+    const desde = inicio.slice(0, 10);
+    return {
+      dias: desde ? [diaDeLaSemana(desde)] : [], desde, hasta: "", horaInicio: inicio.slice(11, 16),
+      horaFin: fin.slice(0, 10) === desde ? fin.slice(11, 16) : "",
+    };
+  });
+  const [intento, setIntento] = useState(false);
+  const id = useId();
+  const poner = (parcial: Partial<Repeticion>) => setR((x) => ({ ...x, ...parcial }));
+  const armado = armarFechas(r);
+  const fechas = "fechas" in armado ? armado.fechas : [];
+  const dia = (f: string) => `${Number(f.slice(8, 10))}/${Number(f.slice(5, 7))}/${f.slice(0, 4)}`;
+  const agregar = () => {
+    if (!fechas.length) { setIntento(true); return; }
+    alAgregar(sumarFechas(filas, fechas));
+    cerrar();
+  };
+  const campo = (nombre: "desde" | "hasta" | "horaInicio" | "horaFin", etiqueta: string, tipo: "date" | "time", opcional = false) => (
+    <div className="adm-campo adm-campo--medio">
+      <label className="adm-campo__etiqueta" htmlFor={`${id}-${nombre}`}>{etiqueta}{opcional && <small>(opcional)</small>}</label>
+      <input id={`${id}-${nombre}`} className="adm-input" type={tipo} value={r[nombre]} min={nombre === "hasta" ? r.desde || undefined : undefined}
+        onChange={(e) => poner({ [nombre]: e.target.value })}
+        // Enter arma las fechas: no tiene que enviar la ficha entera.
+        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); agregar(); } }} />
+    </div>
+  );
+  return (
+    <fieldset className="adm-grupo adm-repetir">
+      <legend>Repetir cada semana</legend>
+      <div className="adm-campos">
+        <div className="adm-campo" role="group" aria-labelledby={`${id}-dias`}>
+          <span className="adm-campo__etiqueta" id={`${id}-dias`}>Qué días</span>
+          <div className="adm-chips-seleccion">
+            {DIAS_SEMANA.map((d) => (
+              <label key={d.dia}>
+                <input type="checkbox" aria-label={d.nombre} checked={r.dias.includes(d.dia)}
+                  onChange={(e) => poner({ dias: e.target.checked ? [...r.dias, d.dia] : r.dias.filter((x) => x !== d.dia) })} />
+                <span>{d.corto}</span>
+              </label>
+            ))}
+          </div>
+        </div>
+        {campo("desde", "Desde qué día", "date")}
+        {campo("hasta", "Hasta qué día", "date")}
+        {campo("horaInicio", "Desde qué hora", "time")}
+        {campo("horaFin", "Hasta qué hora", "time", true)}
+      </div>
+      <p className="adm-repetir__resumen" aria-live="polite">
+        {"falta" in armado ? (intento ? <span className="adm-campo__error">{armado.falta}</span> : <span className="adm-campo__ayuda">{armado.falta}</span>) : (
+          <><strong>{fechas.length === 1 ? "1 fecha" : `${fechas.length} fechas`}</strong>: {enumerar(r.dias)}, {r.horaFin ? `de ${r.horaInicio} a ${r.horaFin} h` : `a las ${r.horaInicio} h`}, del {dia(fechas[0].inicio)} al {dia(fechas.at(-1)!.inicio)}.</>
+        )}
+      </p>
+      <div className="adm-agregar--abierto">
+        <button type="button" className="adm-boton adm-boton--primario adm-boton--chico" onClick={agregar}>
+          {fechas.length > 1 ? `Agregar las ${fechas.length} fechas` : "Agregar las fechas"}
+        </button>
+        <button type="button" className="adm-boton adm-boton--secundario adm-boton--chico" onClick={cerrar}>Cancelar</button>
+      </div>
+    </fieldset>
+  );
+}
+
+/** Con más fechas que estas, cada una se ve en un renglón y se abre para editarla. */
+const FECHAS_ABIERTAS = 3;
+
 function CampoLista({ campo, ruta, ctx }: { campo: Extract<Campo, { tipo: "lista" }>; ruta: Ruta; ctx: Contexto }) {
   const valor = leerRuta(ctx.datos, ruta);
   const filas = Array.isArray(valor) ? (valor as Json[]) : [];
   const error = ctx.errores[claveDe(ruta)];
+  const [repitiendo, setRepitiendo] = useState(false);
+  const [abierta, setAbierta] = useState<number | null>(null);
+  /** Muchas fechas: plegadas, salvo la que se está editando, las que no tienen inicio y las que tienen un error. */
+  const plegada = (f: Json, i: number) => !!campo.fechas && filas.length > FECHAS_ABIERTAS && i !== abierta && esFechaValida(String(f?.inicio ?? ""))
+    && !Object.keys(ctx.errores).some((k) => k.startsWith(`${claveDe([...ruta, i])}.`));
+  const titular = (f: Json) => {
+    const inicio = campo.resumen ? String(f?.[campo.resumen] ?? "") : "";
+    if (!campo.fechas || !esFechaValida(inicio)) return inicio;
+    const estado = f.estado && f.estado !== "confirmado" ? ` · ${String(f.estado)}` : "";
+    return `${formatearOcurrencia({ inicio, fin: String(f.fin ?? "") || undefined })}${estado}`;
+  };
   const mover = (desde: number, hasta: number) => {
+    setAbierta(null);
     const nuevas = [...filas];
     const [f] = nuevas.splice(desde, 1);
     nuevas.splice(hasta, 0, f);
@@ -528,30 +619,46 @@ function CampoLista({ campo, ruta, ctx }: { campo: Extract<Campo, { tipo: "lista
       <div className="adm-lista">
         {filas.length === 0 && <p className="adm-lista__vacia">Todavía no hay elementos.</p>}
         {filas.map((f, i) => {
-          const resumen = campo.resumen ? String(f?.[campo.resumen] ?? "") : "";
+          const resumen = titular(f);
+          const cerrada = plegada(f, i);
           return (
             <div className="adm-lista__item" key={i}>
               <div className="adm-lista__cabecera">
                 <span className="adm-lista__numero">{i + 1}</span>
                 <span className="adm-lista__resumen">{resumen || "Sin completar"}</span>
+                {cerrada && (
+                  <button type="button" className="adm-boton adm-boton--secundario adm-boton--chico" onClick={() => setAbierta(i)}
+                    aria-label={`Editar el elemento ${i + 1}`}>Editar</button>
+                )}
                 <button type="button" className="adm-boton adm-boton--secundario adm-boton--icono" disabled={i === 0}
                   onClick={() => mover(i, i - 1)} aria-label={`Subir el elemento ${i + 1}`}><Icono nombre="arriba" tamano={16} /></button>
                 <button type="button" className="adm-boton adm-boton--secundario adm-boton--icono" disabled={i === filas.length - 1}
                   onClick={() => mover(i, i + 1)} aria-label={`Bajar el elemento ${i + 1}`}><Icono nombre="abajo" tamano={16} /></button>
                 <button type="button" className="adm-boton adm-boton--peligro adm-boton--icono"
-                  onClick={() => ctx.cambiar(ruta, filas.filter((_, j) => j !== i))} aria-label={`Quitar el elemento ${i + 1}`}><Icono nombre="basura" tamano={16} /></button>
+                  onClick={() => { setAbierta(null); ctx.cambiar(ruta, filas.filter((_, j) => j !== i)); }} aria-label={`Quitar el elemento ${i + 1}`}><Icono nombre="basura" tamano={16} /></button>
               </div>
-              <div className="adm-lista__cuerpo adm-campos" onBlur={() => completar(i)}>
-                {campo.campos.map((c) => <CampoFormulario key={c.nombre} campo={c} ruta={[...ruta, i, c.nombre]} ctx={ctx} />)}
-              </div>
+              {!cerrada && (
+                <div className="adm-lista__cuerpo adm-campos" onFocus={() => setAbierta(i)} onBlur={() => completar(i)}>
+                  {campo.campos.map((c) => <CampoFormulario key={c.nombre} campo={c} ruta={[...ruta, i, c.nombre]} ctx={ctx} />)}
+                </div>
+              )}
             </div>
           );
         })}
-        <div>
-          <button type="button" className="adm-boton adm-boton--secundario adm-boton--chico" onClick={() => ctx.cambiar(ruta, [...filas, {}])}>
-            <Icono nombre="mas" tamano={16} /> {campo.textoAgregar}
-          </button>
-        </div>
+        {repitiendo ? (
+          <RepetirCadaSemana filas={filas} cerrar={() => setRepitiendo(false)} alAgregar={(f) => { setAbierta(null); ctx.cambiar(ruta, f); }} />
+        ) : (
+          <div className="adm-lista__acciones">
+            <button type="button" className="adm-boton adm-boton--secundario adm-boton--chico" onClick={() => { setAbierta(filas.length); ctx.cambiar(ruta, [...filas, {}]); }}>
+              <Icono nombre="mas" tamano={16} /> {campo.textoAgregar}
+            </button>
+            {campo.fechas && (
+              <button type="button" className="adm-boton adm-boton--secundario adm-boton--chico" onClick={() => setRepitiendo(true)}>
+                <Icono nombre="calendario" tamano={16} /> Repetir cada semana
+              </button>
+            )}
+          </div>
+        )}
       </div>
       {error && <span className="adm-campo__error">{error}</span>}
     </fieldset>

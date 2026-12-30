@@ -190,10 +190,15 @@ export const esTaller = (o: { titulo: string; resumen?: string }) => TALLER.test
 
 /**
  * Un taller ANUAL de los centros culturales (no un taller de un día en un museo): dice «talleres culturales
- * anuales» o es un taller con muchas fechas por delante (una por semana). Van en /talleres, no en la agenda.
+ * anuales» o es un taller con clases durante más de tres meses. Van en /talleres, no en la agenda. Los de
+ * verano (enero y febrero, dos veces por semana) sí van en la agenda, por más fechas que tengan.
  */
-export const esTallerAnual = (o: { titulo: string; resumen?: string }, fechasPorDelante = 0) =>
-  ANUAL.test(`${o.titulo} ${o.resumen ?? ""}`) || (esTaller(o) && fechasPorDelante >= 8);
+export const esTallerAnual = (o: { titulo: string; resumen?: string }, dias: string[] = []) => {
+  if (ANUAL.test(`${o.titulo} ${o.resumen ?? ""}`)) return true;
+  if (!esTaller(o) || dias.length < 8) return false;
+  const orden = dias.map((d) => d.slice(0, 10)).sort();
+  return Date.parse(orden.at(-1)!) - Date.parse(orden[0]) > 95 * 86_400_000;
+};
 
 /** Filtros de la página de talleres (se leen de la URL). */
 export type FiltrosTalleres = { q: string; centro: string; dia: number; disciplina: string; chicos: boolean };

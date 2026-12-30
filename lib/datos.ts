@@ -31,6 +31,7 @@ import { areaDe } from "./cultura/areas";
 import { esCentroCultural, esMuseo, esMuseoMunicipal } from "./cultura/espacios";
 import { buscadorDeSedes, vincularSedes } from "./cultura/sedes";
 import { TIPO_OTRO, tiposDeEvento } from "./cultura/tipos-evento";
+import { describirSerie } from "./cultura/repeticion";
 import { esTallerAnual } from "./cultura/talleres";
 import { rutas } from "./rutas";
 import type {
@@ -269,9 +270,13 @@ export function ocurrenciasDeAgenda(c: Contenido, ahora = Date.now(), { conTalle
   const lugares = lugaresPorSlug(c);
   const todas = agenda(c, ahora);
   // Los talleres anuales de los centros culturales van en /talleres: acá taparían los eventos.
-  const fechas = new Map<string, number>();
-  for (const o of todas) fechas.set(o.evento, (fechas.get(o.evento) ?? 0) + 1);
-  const visibles = conTalleres ? todas : todas.filter((o) => !esTallerAnual({ titulo: o.datos.titulo, resumen: o.datos.resumen }, fechas.get(o.evento)));
+  const visibles = conTalleres ? todas : todas.filter((o) => !esTallerAnual(o.datos, o.datos.ocurrencias.map((f) => f.inicio)));
+  const porEvento = new Map<string, typeof visibles>();
+  for (const o of visibles) (porEvento.get(o.evento) ?? porEvento.set(o.evento, []).get(o.evento)!).push(o);
+  const series = new Map([...porEvento].map(([evento, lista]) => {
+    const s = describirSerie(lista, c.idioma);
+    return [evento, s && `${s.dias} · ${s.hasta}`];
+  }));
   return visibles.map((o) => {
     const lugar = o.datos.lugar ? lugares.get(o.datos.lugar) : undefined;
     return {
@@ -284,6 +289,8 @@ export function ocurrenciasDeAgenda(c: Contenido, ahora = Date.now(), { conTalle
       imagen: o.datos.imagen ? { src: o.datos.imagen.src, alt: "" } : lugar?.imagen ? { src: lugar.imagen.src, alt: "" } : undefined,
       direccion: lugar?.direccion ?? o.datos.lugarManual?.direccion,
       costo: o.datos.costo,
+      // Una fecha cancelada o suspendida se muestra aparte, para que se note.
+      serie: o.estado === "confirmado" ? series.get(o.evento) : undefined,
     };
   });
 }

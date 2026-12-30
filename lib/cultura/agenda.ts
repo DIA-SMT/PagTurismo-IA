@@ -34,6 +34,10 @@ export type OcurrenciaAgenda = OcurrenciaDeEvento & {
   direccion?: string;
   /** Gratis, con precio o a consultar (la etiqueta sobre la foto de la tarjeta). */
   costo?: { modalidad: "gratis" | "pago" | "consultar"; detalle?: string };
+  /** Solo las salidas del Bus Turístico (lib/buses/agenda.ts): la tarjeta lleva a reservar y dice cuántos lugares quedan. */
+  reserva?: { libres: number };
+  /** Se repite cada semana: «Lunes y miércoles · hasta el 27 de enero» (lib/cultura/repeticion.ts). */
+  serie?: string;
 };
 
 export type FiltrosAgenda = {
@@ -117,6 +121,15 @@ export function filtrarAgenda(ocurrencias: OcurrenciaAgenda[], f: FiltrosAgenda,
     if (a.destacado !== b.destacado) return a.destacado ? -1 : 1;
     return clave(a) - clave(b) || a.titulo.localeCompare(b.titulo, "es");
   });
+}
+
+/**
+ * Una actividad semanal aparece una sola vez, en su próxima fecha (la tarjeta dice qué días se repite). Para los
+ * listados sin fecha elegida: con ocho fechas por taller, los talleres de verano taparían los demás eventos.
+ */
+export function unaPorSerie(ocurrencias: OcurrenciaAgenda[]): OcurrenciaAgenda[] {
+  const vistos = new Set<string>();
+  return ocurrencias.filter((o) => !o.serie || (!vistos.has(o.evento) && !!vistos.add(o.evento)));
 }
 
 /** Opciones de los selectores: solo categorías y lugares que tienen fechas por venir. */

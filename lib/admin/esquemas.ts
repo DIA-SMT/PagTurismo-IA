@@ -30,7 +30,8 @@ export type Campo =
   | (Base & { tipo: "rutaImagen" })
   | (Base & { tipo: "fecha" | "fechaHora" })
   | (Base & { tipo: "grupo"; campos: Campo[] })
-  | (Base & { tipo: "lista"; campos: Campo[]; resumen?: string; textoAgregar: string });
+  /** `fechas`: son fechas con inicio y fin; se pueden armar todas las de una actividad semanal de una vez. */
+  | (Base & { tipo: "lista"; campos: Campo[]; resumen?: string; textoAgregar: string; fechas?: boolean });
 
 export type Seccion = { titulo: string; descripcion?: string; campos: Campo[] };
 
@@ -229,7 +230,8 @@ export const ESQUEMAS: Esquema[] = [
         rubros, temas, etiquetas, imagen,
       ] },
       { titulo: "Fechas", descripcion: "Hora de Tucumán. Si una fecha se cancela, cambiá su estado: no la borres.", campos: [
-        { tipo: "lista", nombre: "ocurrencias", etiqueta: "Fechas confirmadas", resumen: "inicio", textoAgregar: "Agregar fecha", campos: [
+        { tipo: "lista", nombre: "ocurrencias", etiqueta: "Fechas confirmadas", resumen: "inicio", textoAgregar: "Agregar fecha", fechas: true,
+          ayuda: "Si se hace todas las semanas (por ejemplo, lunes y miércoles de enero), usá «Repetir cada semana»: carga todas las fechas juntas, con su horario.", campos: [
           { tipo: "fechaHora", nombre: "inicio", etiqueta: "Inicio", requerido: true, ancho: "medio" },
           { tipo: "fechaHora", nombre: "fin", etiqueta: "Fin", ancho: "medio" },
           { tipo: "opciones", nombre: "estado", etiqueta: "Estado", ancho: "medio", opciones: [

@@ -9,7 +9,8 @@ import { Vinculo as Link } from "@/components/i18n/Idioma";
 import { Icono } from "@/components/Iconos";
 import { Cabecera, Enlace, Marca } from "@/components/Ui";
 import { getClima } from "@/lib/clima";
-import { datosDelBusParaMigue } from "@/lib/buses/migue";
+import { agendaConBus } from "@/lib/buses/agenda";
+import { DIAS_AGENDA, datosDelBusParaMigue } from "@/lib/buses/migue";
 import { BUS_TURISTICO } from "@/lib/contenido";
 import { contenido, destacadosVigentes, agendaDestacada, ocurrenciasDeAgenda } from "@/lib/datos";
 import { CategoriasAgenda, GrillaEventos, SemanaAgenda } from "@/components/cultura/Agenda";
@@ -48,7 +49,7 @@ function proximasFechasDelCalendario(eventos: Evento[], ahora: number, cuantas: 
 
 export default async function Portada() {
   const [c, textosPagina, clima, buscarEn, bus] = await Promise.all([
-    contenido(), textosActuales(), getClima(), rutaLocal("/que-hacer"), datosDelBusParaMigue(),
+    contenido(), textosActuales(), getClima(), rutaLocal("/que-hacer"), datosDelBusParaMigue(DIAS_AGENDA),
   ]);
   // Próximas salidas reales del Bus Turístico (con cupo), para la sección de recorridos.
   const salidasBus = (bus?.salidas ?? []).slice(0, 3).map((s) => ({
@@ -68,8 +69,14 @@ export default async function Portada() {
   const destacados = destacadosVigentes(c, ahora);
   const categorias = c.categorias;
   const agenda = agendaDestacada(c, ahora, 3);
-  const ocurrenciasAgenda = ocurrenciasDeAgenda(c, ahora);
-  const proximosAgenda = proximosEventos(ocurrenciasAgenda, ahora, 3);
+  const eventosAgenda = ocurrenciasDeAgenda(c, ahora);
+  // La semana, los conteos y las categorías cuentan lo mismo que /agenda: también las salidas del bus.
+  const ocurrenciasAgenda = agendaConBus(eventosAgenda, bus, { idioma: c.idioma, nombreBus: textosPagina.buses.turistico.titulo });
+  // Las tarjetas son primero para los eventos: las salidas ya tienen su sección más abajo y solo completan los tres lugares.
+  const proximosAgenda = [
+    ...proximosEventos(eventosAgenda, ahora, 3),
+    ...proximosEventos(ocurrenciasAgenda.filter((o) => o.reserva), ahora, 3),
+  ].slice(0, 3);
   const semanaAgenda = proximosDias(ocurrenciasAgenda, diaLocal(ahora));
   const categoriasConFechas = categoriasPopulares(ocurrenciasAgenda, ahora, 4);
   const calendario = agenda.length ? [] : proximasFechasDelCalendario(c.eventos, ahora, 3);

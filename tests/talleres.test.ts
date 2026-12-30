@@ -152,11 +152,14 @@ describe("Talleres: filtros, agenda y Migue", () => {
     assert.equal(filtrarTalleres(talleres, { ...base, q: "mercedes" }, () => "Centro Cultural Mercedes Sosa").length, 2);
   });
 
-  it("los talleres anuales salen de la agenda, pero no un taller de un día", () => {
+  it("los talleres anuales salen de la agenda, pero no un taller de un día ni los de verano", () => {
+    const semanas = (desde: string, n: number, cada = 7) => Array.from({ length: n }, (_, i) => new Date(Date.parse(desde) + i * cada * 86_400_000).toISOString().slice(0, 16));
     assert.ok(esTallerAnual({ titulo: "Tejido", resumen: "Talleres Culturales Anuales" }));
-    assert.ok(esTallerAnual({ titulo: "Taller de guitarra", resumen: "" }, 12));
-    assert.ok(!esTallerAnual({ titulo: "Taller de máscaras en el museo", resumen: "" }, 1));
-    assert.ok(!esTallerAnual({ titulo: "Concierto de la Orquesta", resumen: "" }, 20));
+    assert.ok(esTallerAnual({ titulo: "Taller de guitarra", resumen: "" }, semanas("2026-03-02T10:00Z", 30)));
+    assert.ok(!esTallerAnual({ titulo: "Taller de máscaras en el museo", resumen: "" }, ["2026-11-21T10:00"]));
+    assert.ok(!esTallerAnual({ titulo: "Concierto de la Orquesta", resumen: "" }, semanas("2026-03-02T10:00Z", 30)));
+    // Enero y febrero, dos o tres veces por semana: muchas fechas, pero no es anual.
+    assert.ok(!esTallerAnual({ titulo: "Taller de taekwondo", resumen: "Talleres de verano" }, semanas("2027-01-04T09:30Z", 24, 2)));
   });
 
   it("Migue recibe una ficha por centro con días, horarios e inscripción", () => {

@@ -304,6 +304,11 @@
 .lista-fechas strong { }
 .lista-fechas__apagada { opacity: 0.7; }
 .lista-fechas__apagada strong { text-decoration: line-through; }
+.serie-fechas { display: flex; align-items: center; gap: var(--sp-3); margin-bottom: var(--sp-3); padding: var(--sp-3) var(--sp-4); border-radius: var(--r-lg); background: var(--c-tinte-azul); color: var(--c-ink); }
+.serie-fechas svg { flex: none; color: var(--c-azul-700); }
+.mas-fechas { margin-top: var(--sp-2); }
+.mas-fechas summary { width: fit-content; padding-block: var(--sp-2); color: var(--c-azul-700); font-size: var(--fs-sm); font-weight: var(--fw-fuerte); cursor: pointer; }
+.mas-fechas[open] summary { margin-bottom: var(--sp-2); }
 .lista-simple { padding-left: var(--sp-5); color: var(--c-ink-soft); }
 .lista-enlaces { display: flex; flex-direction: column; gap: var(--sp-2); padding: 0; list-style: none; }
 .enlace-flecha { display: inline-flex; align-items: center; gap: 6px; color: var(--c-azul-700); font-size: var(--fs-sm); font-weight: var(--fw-fuerte); text-decoration: none; }
