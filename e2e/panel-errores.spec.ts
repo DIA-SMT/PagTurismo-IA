@@ -34,6 +34,47 @@ test.describe("Panel: errores y fotos", () => {
     await expect(page.getByLabel("Título", { exact: true }).first()).toHaveValue("");
   });
 
+  test("después de crear un evento, el siguiente arranca vacío y su dirección sigue al título", async ({ page }) => {
+    await ingresar(page, CUENTAS.cultura);
+    const titulo = page.getByLabel("Título", { exact: true }).first();
+    const direccion = page.getByLabel("Dirección", { exact: true }).last();
+    const marca = Date.now();
+
+    await page.goto("/admin/eventos/nueva");
+    await expect(async () => {
+      await titulo.fill(`Pintura de prueba ${marca}`);
+      await expect(page.getByText("Hay cambios sin guardar.")).toBeVisible({ timeout: 2000 });
+    }).toPass();
+    await page.getByLabel("Resumen", { exact: true }).fill("Taller de prueba.");
+    await page.getByLabel("Inicio", { exact: true }).fill("2027-01-04T09:30");
+    await page.getByLabel("Estado", { exact: true }).last().selectOption("borrador");
+    await page.waitForTimeout(700); // lo que tarda en copiarse al navegador
+    await page.getByRole("button", { name: /^Guardar/ }).first().click();
+    await expect(page.getByText("La ficha se creó")).toBeVisible();
+    await expect(page).toHaveURL(/\/admin\/eventos\/pintura-de-prueba-\d+$/);
+
+    // Como lo hace el equipo: por el menú, sin recargar.
+    await page.locator('a[href="/admin/eventos"]').first().click();
+    await page.locator('a[href="/admin/eventos/nueva"]').first().click();
+    await expect(page).toHaveURL(/\/admin\/eventos\/nueva$/);
+    await expect(page.getByText("Recuperamos lo que habías escrito")).toHaveCount(0);
+    await expect(titulo).toHaveValue("");
+    await titulo.fill(`Artesanías de prueba ${marca}`);
+    await expect(direccion).toHaveValue(`artesanias-de-prueba-${marca}`);
+
+    // Aunque se recupere al recargar, o se descarte, la dirección sigue al título hasta que alguien la escriba.
+    await page.waitForTimeout(700);
+    page.on("dialog", (d) => d.accept());
+    await page.reload();
+    await expect(page.getByText("Recuperamos lo que habías escrito")).toBeVisible();
+    await titulo.fill(`Cerámica de prueba ${marca}`);
+    await expect(direccion).toHaveValue(`ceramica-de-prueba-${marca}`);
+    await page.getByRole("button", { name: "Descartar y volver a lo guardado" }).click();
+    await expect(direccion).toHaveValue("");
+    await titulo.fill(`Tejido de prueba ${marca}`);
+    await expect(direccion).toHaveValue(`tejido-de-prueba-${marca}`);
+  });
+
   test("una foto grande de celular se achica en el navegador y se sube", async ({ page }) => {
     // 4000 × 3000 con ruido: pesa más de 4 MB, el límite viejo.
     const ancho = 4000, alto = 3000;
